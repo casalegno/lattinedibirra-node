@@ -1,0 +1,77 @@
+# API del catalogo
+
+Usare JSON con Content-Type application/json per POST e PATCH (massimo 64 KiB). Tutti i percorsi tranne health e login richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
+
+## Accesso
+
+| Metodo | Percorso | Risultato |
+|---|---|---|
+| GET | /health | Verifica SELECT 1 e restituisce {"ok":true} |
+| POST | /api/auth/login | Riceve username e password, restituisce {"token":"..."} valido 8 ore. Massimo 10 richieste al minuto per IP |
+| GET | /api/auth/me | Profilo corrente con id, username, ruolo, created_at |
+
+## Percorsi protetti
+
+Ogni GET di elenco restituisce un array, anche vuoto, ordinato per id decrescente. Per ogni elenco è disponibile anche GET sul singolo elemento aggiungendo /:id, ad esempio GET /api/beers/12. PATCH richiede almeno un campo modificabile. I campi omessi rimangono invariati, null cancella un valore facoltativo. Campi sconosciuti nel corpo vengono rifiutati.
+
+| Elenco GET | Dettaglio GET | Creazione POST | Modifica PATCH | Permessi |
+|---|---|---|---|---|
+| /api/beers | /api/beers/:id | /api/beers | /api/beers/:id | Modifica per autore o admin |
+| /api/breweries | /api/breweries/:id | /api/breweries | /api/breweries/:id | Modifica solo admin |
+| /api/locations | /api/locations/:id | /api/locations | /api/locations/:id | Modifica solo admin |
+| /api/styles | /api/styles/:id | — | — | Lettura degli stili con srm ed ebc |
+| /api/reviews | /api/reviews/:id | /api/reviews | /api/reviews/:id | Modifica per autore o admin |
+| /api/users | /api/users/:id | /api/users | — | Tutte le operazioni solo admin |
+
+I record senza autore sono modificabili solo dagli admin. Il server ricava created_by e user_id dal token. Gli hash delle password non sono restituiti.
+
+## Ricerca
+
+Tutti gli elenchi accettano limit (1–100, default 25), offset (da 0, default 0) e q (ricerca parziale senza distinzione di maiuscole su nome, username o commento). I filtri aggiuntivi si combinano in AND.
+
+- Birre supportano birrificio_id, stile_id, location_id, created_by e codice esatto. Per scansioni usare ad esempio `GET /api/beers?codice=0080012345678`. Codificare i QR per URL.
+- Recensioni supportano beer_id e user_id. Esempio `GET /api/reviews?beer_id=12&limit=10&offset=0`.
+
+## Corpi delle richieste
+
+**Birra** richiede solo nome. Esempio completo con riferimenti da sostituire con ID esistenti
+
+```json
+{
+  "nome": "Luppolo Rosso",
+  "birrificio_id": 1,
+  "stile_id": 4,
+  "location_id": 2,
+  "codice": "0080012345678",
+  "abv": 5.2,
+  "colore": "12 EBC",
+  "formato": "33cl",
+  "descrizione": "Note agrumate",
+  "data_acquisto": "2026-12-15",
+  "prezzo_acquisto": 3.5,
+  "foto_path": "/foto/rossa.webp"
+}
+```
+
+Codice univoco testuale, massimo 250 caratteri come nome. ABV tra 0 e 100 e prezzo tra 0 e 99999999.99, con massimo due decimali. Le risposte includono birrificio, stile e location, decimali come stringhe e date ISO UTC. Per data_acquisto inviare YYYY-MM-DD. Il percorso foto accetta nomi alfanumerici con trattini o underscore e file webp, jpg, jpeg o png. Non carica il file.
+
+| Risorsa | Esempio POST | Regole |
+|---|---|---|
+| Birrificio | `{"nome":"Alpi","citta":"Torino","nazione":"Italia"}` | Solo nome obbligatorio e univoco |
+| Location | `{"nome":"Cantina"}` | Nome obbligatorio e univoco |
+| Recensione | `{"beer_id":12,"voto":4,"commento":"Finale secco"}` | beer_id e voto intero da 1 a 5 obbligatori. PATCH accetta solo voto e commento |
+| Utente | `{"username":"anna","password":"sostituire-con-password-unica","ruolo":"utente"}` | username univoco 1–100 caratteri, password 12–256, ruolo facoltativo utente (default) o admin |
+
+## Esempio da terminale
+
+```sh
+BASE=https://birre.example.org/api
+curl -H 'Content-Type: application/json' -d '{"username":"anna","password":"sostituire-con-password-unica"}' "$BASE/auth/login"
+TOKEN='inserire-il-token-ricevuto'
+curl -H "Authorization: Bearer $TOKEN" "$BASE/beers?q=rossa"
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"abv":5.4}' "$BASE/beers/12"
+```
+
+## Errori
+
+Le risposte di errore usano la proprietà error, con campi per gli errori di validazione. 400 indica input non valido, 401 login o token non valido, 403 permesso amministrativo richiesto, 404 percorso o record assente oppure non modificabile dall'autore corrente, 409 duplicato, 413 corpo eccessivo, 422 riferimento inesistente, 429 troppi tentativi, 500 errore interno e 503 database non raggiungibile.

@@ -1,0 +1,65 @@
+# Lattine di Birra
+
+Backend REST Node.js 22, Express e Prisma per PostgreSQL esterno. Il frontend è previsto in una fase successiva. Vedi [API ed esempi](API.md).
+
+## Configurazione
+
+Eseguire i comandi da backend. Copiare .env.example in .env e compilare PGHOST, PGPORT, PGDATABASE, PGUSER e PGPASSWORD. Dal container localhost indica il container stesso. Per opzioni TLS usare DATABASE_URL con credenziali codificate per URL. Ha precedenza sui campi PG*. Impostare JWT_SECRET con il risultato di `openssl rand -hex 32`. Non versionare .env.
+
+Se PostgreSQL locale accetta connessioni senza password, lasciare `PGPASSWORD=` vuoto oppure omettere la variabile.
+
+## Database già popolato
+
+```sh
+npm ci
+npm run db:generate
+npm run db:check
+npm run db:inspect
+```
+
+Il controllo legge al massimo una riga per tabella senza stampare dati. L'ispezione stampa lo schema rilevato senza sovrascrivere prisma/schema.prisma. Confrontarlo con il modello locale prima di intervenire. Il server non esegue migrazioni. I CHECK su ruoli e voti e l'indice parziale su codice restano gestiti in SQL.
+
+Solo per inizializzare un database vuoto usare `npm run db:init`. Esegue db/init.sql tramite Prisma, inserisce 14 stili e include ALTER per vecchie versioni, tra cui la rimozione del vincolo univoco sul solo nome dello stile. Su database storici valutare prima le differenze e fare un backup. Evitare db push e reset sui dati reali. Per esplorare i dati localmente usare `npm run db:studio` in ambiente fidato.
+
+## Avvio
+
+```sh
+npm run dev
+# oppure
+npm start
+```
+
+Il processo ascolta su 0.0.0.0 porta 3000. Per creare un amministratore da terminale Bash senza scrivere la password nella cronologia usare
+
+```bash
+export ADMIN_USERNAME=admin
+read -rs -p "Password admin (almeno 12 caratteri) " ADMIN_PASSWORD
+export ADMIN_PASSWORD
+npm run db:admin
+unset ADMIN_PASSWORD ADMIN_USERNAME
+```
+
+Il comando inserisce un nuovo account e non sostituisce utenti esistenti. Autenticazione locale scrypt con sale e digest esadecimali. Il login accetta anche base64 con N 16384, 32768 o 65536, r 8 e p 1. Verificare la codifica dei vecchi account prima del passaggio. Il progetto non integra Keycloak.
+
+## Portainer e Dockhand
+
+Sul nodo Docker verificare la rete esistente e preparare una volta il volume esterno, adattando il nome se si cambia DATA_VOLUME.
+
+```sh
+docker network inspect reverse-proxy
+docker volume create lattinedibirra-data
+docker compose build
+docker compose run --rm server npm run db:check
+docker compose up -d
+docker compose ps
+```
+
+Distribuire lo stack dalla directory backend con .env disponibile sul nodo di deploy. Se il gestore non supporta la build, preparare l'immagine sul nodo o in un registry, impostare BACKEND_IMAGE e rimuovere build dal Compose dello stack. Con variabili inserite solo nella UI sostituire env_file con environment che inoltri PG*, JWT_SECRET o DATABASE_URL e JWT_SECRET. Per creare il primo admin dal nodo usare gli export sopra e sostituire il comando npm con `docker compose run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD server npm run db:admin`.
+
+In Nginx Proxy Manager configurare un Proxy Host HTTPS, destinazione HTTP, hostname lattinedibirra-api e porta 3000. Mantenere i percorsi /api e /health. Nessuna porta pubblicata sull'host. Il server considera attendibile un proxy per il limite di login. Verificare gli header inoltrati e limitare l'accesso alla rete a container fidati.
+
+Il volume è montato in /app/data. Garantire scrittura all'utente node (UID 1000) su foto/ e includere il volume nei backup. Upload e pubblicazione immagini sono futuri. La cartella locale data non viene copiata nel volume automaticamente.
+
+## Test
+
+Usare un database di prova separato già inizializzato con db:init. Eseguire `TEST_DATABASE_URL='postgresql://...' npm test`. Il test crea record che restano nel database. Senza questa variabile viene saltato.
