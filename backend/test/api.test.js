@@ -13,7 +13,7 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   let token;
   async function call(path, body, status = body ? 201 : 200, method = body ? 'POST' : 'GET') {
     const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
-      method, headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      method, headers: { ...(token && { authorization: 'Bearer ' + token }), 'content-type': 'application/json' },
       body: JSON.stringify(body)
     });
     const data = await response.json();
@@ -23,7 +23,11 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   const nome = randomUUID();
   const credentials = { username: nome, password: randomUUID() };
   await require('../src/auth').createUser(db, { ...credentials, ruolo: 'admin' });
-  await call('beers', undefined, 401);
+  assert.ok(Array.isArray(await call('beers?limit=1')));
+  await call('beers/1', undefined, 401);
+  await call('beers', { nome }, 401);
+  await call('beers/1', { nome }, 401, 'PATCH');
+  await call('breweries', undefined, 401);
   token = (await call('auth/login', credentials, 200)).token;
   const other = { ...credentials, username: nome + 'b' };
   assert.equal((await call('users', other)).password_hash, undefined);

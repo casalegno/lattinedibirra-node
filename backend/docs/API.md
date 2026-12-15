@@ -1,6 +1,6 @@
 # API del catalogo
 
-Usare JSON con Content-Type application/json per POST e PATCH (massimo 64 KiB). Tutti i percorsi tranne health e login richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
+Usare JSON con Content-Type application/json per POST e PATCH (massimo 64 KiB). Tutti i percorsi tranne health, login e `GET /api/beers` richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
 
 ## Accesso
 
@@ -10,13 +10,15 @@ Usare JSON con Content-Type application/json per POST e PATCH (massimo 64 KiB). 
 | POST | /api/auth/login | Riceve username e password, restituisce {"token":"..."} valido 8 ore. Massimo 10 richieste al minuto per IP |
 | GET | /api/auth/me | Profilo corrente con id, username, ruolo, created_at |
 
-## Percorsi protetti
+## Catalogo e permessi
+
+`GET /api/beers` è pubblico anche con ricerca, filtri e paginazione. La risposta include tutti i campi della birra, compresi prezzo, data di acquisto, location e created_by. Il dettaglio per ID e le scritture richiedono il token.
 
 Ogni GET di elenco restituisce un array, anche vuoto, ordinato per id decrescente. Per ogni elenco è disponibile anche GET sul singolo elemento aggiungendo /:id, ad esempio GET /api/beers/12. PATCH richiede almeno un campo modificabile. I campi omessi rimangono invariati, null cancella un valore facoltativo. Campi sconosciuti nel corpo vengono rifiutati.
 
 | Elenco GET | Dettaglio GET | Creazione POST | Modifica PATCH | Permessi |
 |---|---|---|---|---|
-| /api/beers | /api/beers/:id | /api/beers | /api/beers/:id | Modifica per autore o admin |
+| /api/beers | /api/beers/:id | /api/beers | /api/beers/:id | Elenco pubblico, modifica per autore o admin |
 | /api/breweries | /api/breweries/:id | /api/breweries | /api/breweries/:id | Modifica solo admin |
 | /api/locations | /api/locations/:id | /api/locations | /api/locations/:id | Modifica solo admin |
 | /api/styles | /api/styles/:id | — | — | Lettura degli stili con srm ed ebc |
@@ -68,7 +70,7 @@ Codice univoco testuale, massimo 250 caratteri come nome. ABV tra 0 e 100 e prez
 BASE=https://birre.example.org/api
 curl -H 'Content-Type: application/json' -d '{"username":"anna","password":"sostituire-con-password-unica"}' "$BASE/auth/login"
 TOKEN='inserire-il-token-ricevuto'
-curl -H "Authorization: Bearer $TOKEN" "$BASE/beers?q=rossa"
+curl "$BASE/beers?q=rossa"
 curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"abv":5.4}' "$BASE/beers/12"
 ```
 
