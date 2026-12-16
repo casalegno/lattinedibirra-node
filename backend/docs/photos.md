@@ -8,6 +8,7 @@ WIDTH=500
 HEIGHT=500
 QUALITY=80
 MAX_UPLOAD_MB=10
+```
 Il ridimensionamento mantiene le proporzioni originali, senza deformazioni o ritagli.
 Immagine originale	Risultato
 1200 × 1800	333 × 500
@@ -48,3 +49,6 @@ Test superati, compresi autenticazione, ridimensionamento, download e rifiuto de
 Restano due segnalazioni npm di gravità moderata relative a Nodemon, dipendenza di sviluppo.
 
 Riavvia il server con npm run dev per caricare le modifiche. Il tuo .env è rimasto invariato.
+## Scansione senza salvataggio
+
+Per ottenere il valore di un codice a barre o QR da una foto usare [POST /api/photos/scan](API.md#lettura-di-codici-a-barre-e-qr). Il lettore ZXing funziona localmente e usa una copia in memoria con lato massimo di 2400 pixel, indipendentemente da WIDTH, HEIGHT e QUALITY.

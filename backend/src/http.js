@@ -18,6 +18,8 @@ const { z } = require('zod');
 const db = require('./db');
 // Importiamo la gestione delle immagini dopo aver caricato la configurazione.
 const photos = require('./photos');
+// Il lettore interpreta i pixel dopo i controlli comuni alle due rotte.
+const { scanPhoto } = require('./scan');
 // Da auth.js importiamo due funzioni, la selezione dei campi pubblici e la regola per lo
 // username.
 const { createUser, verify, publicFields, username } = require('./auth');
@@ -138,12 +140,21 @@ api.use(async (req, res, next) => {
  */
 api.get('/auth/me', (req, res) => res.json(req.user));
 
+// Express esegue in ordine i middleware dell'array prima della funzione finale.
+const photoInput = [photos.parsePhoto, photos.validatePhoto];
+
 /**
- * POST /api/photos · Richiede il token. Il primo middleware legge il campo foto,
- * il secondo ridimensiona e salva il WebP. La risposta 201 contiene foto_path,
- * da usare nella creazione o modifica di una birra, e le dimensioni finali.
+ * POST /api/photos · Richiede il token. Salva il file foto come WebP e restituisce
+ * 201 con foto_path e dimensioni. Il modulo photos gestisce gli errori di caricamento.
  */
-api.post('/photos', photos.parsePhoto, photos.savePhoto);
+api.post('/photos', photoInput, photos.savePhoto);
+
+/**
+ * POST /api/photos/scan · Richiede il token e un file foto multipart. Restituisce
+ * 200 con il primo codice letto o 422 se la foto non contiene un codice leggibile.
+ * Usa i pixel originali senza salvare il WebP né modificare il catalogo.
+ */
+api.post('/photos/scan', photoInput, scanPhoto);
 
 /**
  * 3. Regole riutilizzabili. Definire uno schema Zod prepara i controlli. La validazione avviene

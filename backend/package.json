@@ -24,13 +24,11 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "jsonwebtoken": "^9.0.3",
-    "//":"Multer is a node.js middleware for handling multipart/form-data, which is primarily used for uploading files. ",
     "multer": "^2.5.0",
     "prisma": "^6.19.3",
-    "//":"The typical use case for this high speed Node-API module is to convert large images in common formats to smaller, web-friendly JPEG, PNG, WebP, GIF and AVIF images of varying dimensions.",
     "sharp": "^0.35.6",
-    "//":"TypeScript-first schema validation with static type inference.",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zxing-wasm": "^2.2.4"
   },
   "overrides": {
     "deepmerge-ts": "8.0.0",
@@ -38,5 +36,10 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "dependencyNotes": {
+    "multer": "Multer is a node.js middleware for handling multipart/form-data, which is primarily used for uploading files. ",
+    "sharp": "The typical use case for this high speed Node-API module is to convert large images in common formats to smaller, web-friendly JPEG, PNG, WebP, GIF and AVIF images of varying dimensions.",
+    "zod": "TypeScript-first schema validation with static type inference."
   }
 }

@@ -78,14 +78,14 @@ const receive = multer({
 }).single('foto');
 
 /**
- * POST /api/photos · Prima fase del caricamento, dopo il controllo del token in http.js.
+ * POST /api/photos e POST /api/photos/scan · Prima fase del caricamento, dopo il controllo del token in http.js.
  *
  * parsePhoto è un middleware, cioè una funzione che può rispondere subito oppure passare
  * la richiesta al passaggio successivo. req rappresenta la richiesta e res la risposta.
  *
  * La funzione controlla il formato della richiesta e affida la lettura a Multer. Quando
  * la lettura termina, Multer richiama la funzione che riceve error. Se tutto è andato
- * bene, req.file contiene il file e next() passa il controllo a savePhoto.
+ * bene, req.file contiene il file e next() passa il controllo a validatePhoto.
  *
  * La richiesta si ferma con 415 se manca il formato multipart, con 413 se il file supera
  * il limite o con 400 se il campo foto manca o la struttura del modulo è errata.
@@ -106,45 +106,43 @@ function parsePhoto(req, res, next) {
 }
 
 /**
- * POST /api/photos · Seconda fase della stessa richiesta.
- *
- * savePhoto esamina i primi 12 byte del file per riconoscere le firme JPEG, PNG e WebP.
- * Rinominare un testo in .jpg non basta a farlo accettare. Sharp legge poi i metadati
- * per verificare il formato e scartare immagini con più pagine rilevate. Un formato
- * non ammesso produce 415. Per gli errori di decodifica o di elaborazione restituiamo 422.
- *
- * Perché controllare anche i pixel? Il limite di Multer riguarda i byte compressi.
- * Una foto di 8000 × 6000 pixel può pesare pochi MiB sul disco ma richiedere molta RAM
- * una volta aperta. Con 48 milioni di pixel supera il limite di 40 milioni di Sharp.
- *
- * Sharp corregge l'orientamento indicato nei dati EXIF della fotocamera e mantiene le
- * proporzioni entro WIDTH e HEIGHT. Con un massimo di 500 × 500, una foto di 1200 × 600
- * diventa 500 × 250. Una foto di 200 × 100 rimane invariata nelle dimensioni.
- *
- * Il risultato contiene i byte WebP in output.data e i dati tecnici in output.info.
- * La funzione crea la cartella se necessario e scrive il file con un nome casuale.
- * Il flag wx impedisce di sovrascrivere un file esistente. Gli errori del disco passano
- * al gestore degli errori di Express perché la scrittura è fuori dal blocco try/catch.
- *
- * La risposta 201 contiene width e height in pixel, size in byte e foto_path. Il client
- * può usare questo percorso per visualizzare la foto oppure inviarlo a POST /api/beers
- * o PATCH /api/beers/:id per associarla a una birra. Qui il database resta invariato.
+ * POST /api/photos e POST /api/photos/scan · Dopo il token e Multer, esaminiamo la firma
+ * del file e i metadati reali. Rifiutiamo con 415 i formati non ammessi o le immagini
+ * multipagina rilevate. Un file illeggibile o oltre 40 megapixel produce 422.
+ * res.locals conserva l'immagine Sharp solo per questa richiesta. Il passaggio successivo
+ * può scegliere se salvarla o cercare un codice, senza ripetere questi controlli.
  */
-async function savePhoto(req, res) {
+async function validatePhoto(req, res, next) {
   const input = req.file.buffer;
   const signature = input.subarray(0, 12).toString('hex');
   if (!/^(ffd8ff|89504e470d0a1a0a|52494646.{8}57454250)/.test(signature)) {
     return res.status(415).json({ error: 'Formati ammessi: JPEG, PNG e WebP' });
   }
 
-  let output;
   try {
     const image = sharp(input, { limitInputPixels: 40000000 });
     const metadata = await image.metadata();
     if (!['jpeg', 'png', 'webp'].includes(metadata.format) || metadata.pages > 1) {
       return res.status(415).json({ error: 'Usa una foto statica JPEG, PNG o WebP' });
     }
-    output = await image.rotate()
+    res.locals.image = image;
+  } catch {
+    return res.status(422).json({ error: 'Foto illeggibile o superiore a 40 megapixel' });
+  }
+  next();
+}
+
+/**
+ * POST /api/photos · Per l'utente autenticato corregge l'orientamento EXIF e ridimensiona
+ * senza ritagli né ingrandimenti. Con limiti 500 × 500, una foto 1200 × 600 diventa 500 × 250.
+ * Una conversione fallita produce 422. Il flag wx impedisce di sovrascrivere file esistenti.
+ * Gli errori del disco passano a Express. La risposta 201 include il percorso pubblico,
+ * le dimensioni in pixel e il peso in byte. L'associazione alla birra resta separata.
+ */
+async function savePhoto(req, res) {
+  let output;
+  try {
+    output = await res.locals.image.rotate()
       .resize(WIDTH, HEIGHT, { fit: 'inside', withoutEnlargement: true })
       .webp({ quality: QUALITY })
       .toBuffer({ resolveWithObject: true });
@@ -159,9 +157,5 @@ async function savePhoto(req, res) {
   res.status(201).json({ foto_path: '/foto/' + filename, width, height, size });
 }
 
-// 4. Collegamento con http.js
-
-// module.exports rende disponibili le tre proprietà a chi chiama require('./photos').
-// GET /foto/:filename usa directory per leggere il file pubblico. POST /api/photos
-// esegue nell'ordine parsePhoto e savePhoto, condividendo la stessa richiesta.
-module.exports = { directory, parsePhoto, savePhoto };
+// http.js condivide la cartella e i due middleware tra le rotte che ne hanno bisogno.
+module.exports = { directory, parsePhoto, validatePhoto, savePhoto };
