@@ -16,6 +16,8 @@ const { z } = require('zod');
 // Il prefisso ./ indica un modulo locale. db è il client Prisma condiviso che interroga
 // PostgreSQL.
 const db = require('./db');
+// Importiamo la gestione delle immagini dopo aver caricato la configurazione.
+const photos = require('./photos');
 // Da auth.js importiamo due funzioni, la selezione dei campi pubblici e la regola per lo
 // username.
 const { createUser, verify, publicFields, username } = require('./auth');
@@ -47,6 +49,15 @@ app.use(express.json({ limit: '64kb' }));
 app.get('/health', async (_, res) => {
   await db.$queryRaw`SELECT 1`;
   res.json({ ok: true });
+});
+
+/**
+ * GET /foto/:filename · Pubblica. Espone solo i file immagine della cartella foto.
+ * La regex accetta anche i nomi già presenti nel catalogo e impedisce percorsi annidati.
+ */
+app.get(/^\/foto\/([\w-]+\.(?:webp|png|jpe?g))$/i, (req, res) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.sendFile(req.params[0], { root: photos.directory });
 });
 
 /**
@@ -126,6 +137,13 @@ api.use(async (req, res, next) => {
  * seconda query. Il client può usarlo per mostrare il nome e il ruolo dell'utente connesso.
  */
 api.get('/auth/me', (req, res) => res.json(req.user));
+
+/**
+ * POST /api/photos · Richiede il token. Il primo middleware legge il campo foto,
+ * il secondo ridimensiona e salva il WebP. La risposta 201 contiene foto_path,
+ * da usare nella creazione o modifica di una birra, e le dimensioni finali.
+ */
+api.post('/photos', photos.parsePhoto, photos.savePhoto);
 
 /**
  * 3. Regole riutilizzabili. Definire uno schema Zod prepara i controlli. La validazione avviene

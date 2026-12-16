@@ -1,6 +1,6 @@
 # API del catalogo
 
-Usare JSON con Content-Type application/json per POST e PATCH (massimo 64 KiB). Tutti i percorsi tranne health, login e `GET /api/beers` richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
+Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricamento multipart (massimo 64 KiB). Tutti i percorsi tranne health, login, `GET /foto/:filename` e `GET /api/beers` richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
 
 ## Accesso
 
@@ -77,3 +77,23 @@ curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/js
 ## Errori
 
 Le risposte di errore usano la proprietà error, con campi per gli errori di validazione. 400 indica input non valido, 401 login o token non valido, 403 permesso amministrativo richiesto, 404 percorso o record assente oppure non modificabile dall'autore corrente, 409 duplicato, 413 corpo eccessivo, 422 riferimento inesistente, 429 troppi tentativi, 500 errore interno e 503 database non raggiungibile.
+
+## Foto delle birre
+
+Inviare `POST /api/photos` con token Bearer e un unico campo file `foto` in multipart/form-data. In Postman selezionare Body → form-data → File e lasciare al client la generazione del Content-Type con il boundary.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" -F "foto=@/percorso/birra.jpg" "$BASE/photos"
+```
+
+La risposta 201 per una foto 1200 × 1800 con impostazioni predefinite sarà simile a
+
+```json
+{"foto_path":"/foto/68b1a807-6174-4453-8c09-698c471af561.webp","width":333,"height":500,"size":24512}
+```
+
+size è in byte. Il server corregge l'orientamento, mantiene le proporzioni entro WIDTH × HEIGHT, evita ingrandimenti e ritagli e applica QUALITY alla conversione WebP. Il file è subito accessibile tramite GET sul percorso restituito, senza prefisso /api e senza token.
+
+Per associarlo alla birra copiare solo foto_path nel JSON di POST /api/beers oppure PATCH /api/beers/12. L'upload da solo non modifica il database.
+
+Gli errori includono 400 per campo errato o mancante, 401 senza token valido, 413 oltre MAX_UPLOAD_MB, 415 per formati diversi da JPEG, PNG o WebP o invio senza multipart, 422 per immagini illeggibili o oltre 40 megapixel.

@@ -29,7 +29,7 @@ npm run dev
 npm start
 ```
 
-Il processo ascolta su 0.0.0.0 porta 3000. Per creare un amministratore da terminale Bash senza scrivere la password nella cronologia usare
+Il processo usa PORT oppure 4000 in locale. Per il Compose attuale impostare PORT=3000 nel file .env del container. Per creare un amministratore da terminale Bash senza scrivere la password nella cronologia usare
 
 ```bash
 export ADMIN_USERNAME=admin
@@ -58,8 +58,14 @@ Distribuire lo stack dalla directory backend con .env disponibile sul nodo di de
 
 In Nginx Proxy Manager configurare un Proxy Host HTTPS, destinazione HTTP, hostname lattinedibirra-api e porta 3000. Mantenere i percorsi /api e /health. Nessuna porta pubblicata sull'host. Il server considera attendibile un proxy per il limite di login. Verificare gli header inoltrati e limitare l'accesso alla rete a container fidati.
 
-Il volume è montato in /app/data. Garantire scrittura all'utente node (UID 1000) su foto/ e includere il volume nei backup. Upload e pubblicazione immagini sono futuri. La cartella locale data non viene copiata nel volume automaticamente.
+Il volume è montato in /app/data. Garantire scrittura all'utente node (UID 1000) su foto/ e includere il volume nei backup. Il proxy deve inoltrare anche /foto/ e accettare richieste più grandi del limite del file per includere i dati multipart. La cartella locale data non viene copiata nel volume automaticamente.
 
 ## Test
 
 Usare un database di prova separato già inizializzato con db:init. Eseguire `TEST_DATABASE_URL='postgresql://...' npm test`. Il test crea record che restano nel database. Senza questa variabile viene saltato.
+
+## Foto delle birre
+
+Impostare WIDTH e HEIGHT (da 1 a 8192 pixel, predefiniti 500), QUALITY (da 1 a 100, predefinito 80) e MAX_UPLOAD_MB (da 1 a 50 MiB, predefinito 10). Riavviare Node dopo le modifiche o ricreare il container. Le impostazioni valgono per i nuovi caricamenti. Con il limite predefinito si può usare `client_max_body_size 11m;` in Nginx Proxy Manager.
+
+[Caricamento foto](API.md#foto-delle-birre) con Multer e Sharp. I file in data/foto sono pubblici. Il server conserva solo il WebP generato. Cambiare foto o abbandonare la creazione della birra lascia il file sul volume.
