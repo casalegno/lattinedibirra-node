@@ -1,0 +1,178 @@
+// useRef conserva il percorso della foto, useState aggiorna il codice mostrato.
+import { useRef, useState } from 'react'
+// Le icone distinguono la scansione dalla foto destinata alla scheda.
+import { ScanBarcode, Camera } from 'lucide-react'
+// all carica le opzioni dei menu, sendPhoto invia il file multipart.
+import { all, sendPhoto } from '../../services/client'
+// L'hook ignora i risultati se il modulo è già stato chiuso.
+import useRequest from '../../hooks/useRequest'
+// La struttura di base comprende nome e pulsante Salva.
+import EntryForm from './EntryForm'
+
+// Ogni riga collega la rotta GET al campo numerico della POST e alla sua etichetta.
+const relations = [
+  ['breweries', 'birrificio_id', 'Birrificio'],
+  ['locations', 'location_id', 'Location'],
+  ['styles', 'stile_id', 'Stile'],
+]
+// La lista limita i file proposti dal browser. Il backend controlla i byte effettivi.
+const formats = 'image/jpeg,image/png,image/webp'
+
+// Definire la funzione fuori dal componente evita una nuova richiesta a ogni tasto premuto.
+async function loadOptions() {
+  // Promise.all avvia le tre letture in parallelo e mantiene l'ordine iniziale.
+  const entries = await Promise.all(
+    relations.map(async ([route]) => [route, await all(route)]),
+  )
+  // Convertiamo le coppie in un oggetto, così options.styles contiene gli stili.
+  return Object.fromEntries(entries)
+}
+
+export default function BeerForm(props) {
+  // In attesa delle risposte usiamo un oggetto vuoto come valore iniziale.
+  const { data: options = {}, pending, error } = useRequest(loadOptions)
+  // Lo stesso input accetta sia il testo digitato sia il risultato della scansione.
+  const [code, setCode] = useState('')
+  // Un ref mantiene il percorso se la POST della birra fallisce dopo l'upload.
+  const uploaded = useRef(null)
+
+  function scan(event) {
+    // files è una lista. Qui interessa soltanto il primo elemento.
+    const file = event.target.files[0]
+    // Ripuliamo il selettore per consentire di riprovare anche con la stessa foto.
+    event.target.value = ''
+    // Se l'utente ha annullato la selezione, terminiamo senza contattare il server.
+    if (!file) return
+    // Usiamo la gestione comune di caricamento ed errori.
+    props.run(async () => {
+      // La rotta di scansione legge i pixel senza salvare il file.
+      const { codice } = await sendPhoto(file, 'photos/scan')
+      // I QR possono contenere più testo dei 250 caratteri ammessi dal catalogo.
+      if (codice.length > 250)
+        throw new Error('Il codice supera i 250 caratteri consentiti.')
+      // Manteniamo il valore come stringa per preservare gli zeri iniziali.
+      setCode(codice)
+    })
+  }
+
+  async function prepare(data, form) {
+    // FormData restituisce testo. Prisma si aspetta numeri per gli ID, il prezzo e il grado.
+    for (const field of [
+      'birrificio_id',
+      'location_id',
+      'stile_id',
+      'abv',
+      'prezzo_acquisto',
+    ]) {
+      // La presenza della chiave distingue lo zero da un campo lasciato vuoto.
+      if (field in data) data[field] = Number(data[field])
+    }
+    // Il file della scheda ha un campo distinto da quello usato per la scansione.
+    const photo = form.get('foto')
+    // Un selettore vuoto produce un File senza nome.
+    if (photo?.name) {
+      // Riutilizziamo un caricamento riuscito se l'utente corregge solo altri campi.
+      if (!uploaded.current)
+        uploaded.current = (await sendPhoto(photo, 'photos')).foto_path
+      // Nel JSON della birra salviamo il percorso relativo ricevuto dal backend.
+      data.foto_path = uploaded.current
+    }
+  }
+
+  // I campi senza value vengono gestiti direttamente dal browser fino all'invio.
+  return (
+    <>
+      <EntryForm
+        {...props}
+        resource="beers"
+        prepare={prepare}
+        pending={pending}
+      >
+        {/* In caso di nomi uguali, il colore EBC distingue gli stili. */}
+        {relations.map(([route, name, label]) => (
+          <label key={name}>
+            {label}
+            <select name={name}>
+              <option value="">Seleziona</option>
+              {options[route]?.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.nome}
+                  {item.ebc != null ? ' · ' + item.ebc + ' EBC' : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
+        {/* step ammette incrementi di un centesimo come nello schema del backend. */}
+        <div className="pair">
+          <label>
+            Gradazione (%)
+            <input type="number" step=".01" min="0" max="100" name="abv" />
+          </label>
+          <label>
+            Formato
+            <input placeholder="33 cl" name="formato" />
+          </label>
+          <label>
+            Colore
+            <input name="colore" />
+          </label>
+          <label>
+            Prezzo (€)
+            <input
+              type="number"
+              min="0"
+              step=".01"
+              max="99999999.99"
+              name="prezzo_acquisto"
+            />
+          </label>
+        </div>
+        <label>
+          Data di acquisto
+          <input type="date" name="data_acquisto" />
+        </label>
+        <label>
+          Codice
+          <input
+            name="codice"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            maxLength={250}
+          />
+        </label>
+        <label className="pick">
+          <ScanBarcode />
+          Leggi codice da una foto
+          <input
+            type="file"
+            accept={formats}
+            disabled={props.busy}
+            onChange={scan}
+          />
+        </label>
+        {/* Se cambia il file, invalidiamo il percorso precedente anche quando il nome coincide. */}
+        <label>
+          <span>
+            <Camera /> Foto della birra
+          </span>
+          <input
+            type="file"
+            name="foto"
+            accept={formats}
+            disabled={props.busy}
+            onChange={() => {
+              uploaded.current = null
+            }}
+          />
+        </label>
+        <label>
+          Descrizione
+          <textarea maxLength={10000} name="descrizione" />
+        </label>
+      </EntryForm>
+      {pending && <p>Caricamento…</p>}
+      {error && <p role="alert">{error}</p>}
+    </>
+  )
+}

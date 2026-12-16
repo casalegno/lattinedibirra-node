@@ -1,0 +1,92 @@
+// Plus apre la creazione, ChevronDown indica che esistono altre schede.
+import { Plus, ChevronDown } from 'lucide-react'
+// I controlli e la singola scheda sono indipendenti dalla struttura della pagina.
+import Filters from './Filters'
+import BeerCard from './BeerCard'
+
+// App conserva lo stato comune alla barra di navigazione e al catalogo.
+export default function Catalog({
+  catalog,
+  beers,
+  pending,
+  error,
+  retry,
+  onCreate,
+  onDetail,
+}) {
+  // La destrutturazione estrae solo i valori usati da questa vista.
+  const {
+    favorites,
+    saved,
+    query,
+    results,
+    limit,
+    change,
+    toggle,
+    switchTab,
+    more,
+  } = catalog
+  // Distinguiamo le preferite ancora vuote da una ricerca senza corrispondenze.
+  const empty =
+    favorites && !saved.length
+      ? 'Usa il cuore per salvare qui le tue birre'
+      : 'Nessuna birra trovata'
+  // Il contatore comprende anche le schede non ancora visibili.
+  return (
+    <main>
+      <div className="title">
+        <h1>
+          {favorites ? 'Le preferite' : 'Catalogo birre'}
+          {!pending && !error && <small>{results.length}</small>}
+        </h1>
+        <button className="primary" onClick={onCreate}>
+          <Plus /> Aggiungi birra
+        </button>
+      </div>
+      <Filters
+        beers={beers}
+        query={query}
+        change={change}
+        reset={() => switchTab(favorites)}
+      />
+      {/* slice estrae il primo gruppo. map crea una scheda per ciascun record. */}
+      <section className="grid">
+        {results.slice(0, limit).map((beer) => (
+          <BeerCard
+            key={beer.id}
+            beer={beer}
+            saved={saved.includes(beer.id)}
+            onToggle={toggle}
+            onDetail={onDetail}
+          />
+        ))}
+      </section>
+      {/* L'utente può riprovare la lettura oppure rimuovere i filtri. */}
+      {(pending || error || !results.length) && (
+        <div className="empty">
+          <h2>
+            {pending
+              ? 'Caricamento…'
+              : error
+                ? 'Catalogo non disponibile. Controlla la connessione al server.'
+                : empty}
+          </h2>
+          {error ? (
+            <button onClick={retry}>Riprova</button>
+          ) : (
+            !pending && (
+              <button onClick={() => switchTab(false)}>
+                Torna al catalogo
+              </button>
+            )
+          )}
+        </div>
+      )}
+      {results.length > limit && (
+        <button className="more control" onClick={more}>
+          Mostra altre birre <ChevronDown />
+        </button>
+      )}
+    </main>
+  )
+}

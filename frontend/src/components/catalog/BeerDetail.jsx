@@ -1,0 +1,57 @@
+// La scheda condivide l'illustrazione con la griglia del catalogo.
+import Can from './Can'
+// Le recensioni si montano solo dopo il login.
+import Reviews from '../reviews/Reviews'
+// Le stesse funzioni producono valori coerenti fra elenco e dettaglio.
+import { abv, date, volume } from '../../utils/format'
+
+// Il catalogo pubblico fornisce già i dati necessari per aprire la scheda.
+export default function BeerDetail({ beer, user, onLogin, ...actions }) {
+  // Le chiavi sono le etichette da visualizzare, i valori provengono dalla birra selezionata.
+  const details = {
+    // Le relazioni facoltative potrebbero essere null.
+    Stile: beer.stile?.nome,
+    Gradazione: abv(beer),
+    Formato: volume(beer),
+    Colore: beer.colore,
+    Paese: beer.birrificio?.nazione,
+    Location: beer.location?.nome,
+    Codice: beer.codice,
+    // Formattiamo la data solo quando è presente.
+    Acquisto: beer.data_acquisto && date(beer.data_acquisto),
+    // toFixed conserva i due decimali anche per un prezzo intero.
+    Prezzo:
+      beer.prezzo_acquisto != null
+        ? Number(beer.prezzo_acquisto).toFixed(2).replace('.', ',') + ' €'
+        : '',
+  }
+  // Il frammento mantiene la struttura HTML originale usata dal foglio di stile.
+  return (
+    <>
+      <Can beer={beer} />
+      <p className="eyebrow">{beer.birrificio?.nome}</p>
+      <h2>{beer.nome}</h2>
+      <p className="description">{beer.descrizione}</p>
+      {/* dt contiene il nome del dato, dd il valore. Omettiamo le righe vuote. */}
+      <dl>
+        {Object.entries(details).map(([label, value]) =>
+          value ? (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ) : null,
+        )}
+      </dl>
+      <h3>Recensioni</h3>
+      {/* Dopo il login App riapre questa stessa birra. */}
+      {user ? (
+        <Reviews {...actions} beerId={beer.id} user={user} />
+      ) : (
+        <button className="primary" onClick={onLogin}>
+          Accedi per leggere e commentare
+        </button>
+      )}
+    </>
+  )
+}

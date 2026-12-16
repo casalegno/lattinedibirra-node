@@ -1,0 +1,104 @@
+# 5 · Accesso, moduli e recensioni
+
+[Indice](README.md) · [Lezione precedente](04-catalogo.md) · [Lezione successiva](06-verifica.md)
+
+**Obiettivo.** Passare da una scheda pubblica a una recensione autenticata, poi creare birrificio, location e birra. Per provare gli inserimenti usa il database di esercizio. Le richieste simulate del capitolo successivo permettono anche di verificare la UI senza inserire righe.
+
+## Passo 1 · Decidi dove conservare lo stato
+
+Apri [App.jsx](../src/App.jsx#L42). Prima di scrivere il JSX disegna su carta le transizioni.
+
+```text
+Catalogo → clic su una birra → detail → login → detail con recensioni
+Catalogo → Accedi            → login  → account → breweries o locations
+Catalogo → Aggiungi birra    → login  → beers   → detail della nuova birra
+```
+
+Con una sessione valida salti il login. Una sola variabile `page` indica la finestra aperta. La stringa vuota chiude tutto. `current` contiene la birra, `destination` la schermata da ripristinare dopo il login. Se azzerassi `current` quando mostri il login, perderesti la birra da commentare.
+
+| Stato | Chi lo possiede | Motivo |
+| --- | --- | --- |
+| `user`, `current`, `page`, `destination` | App | Servono a più componenti |
+| `busy`, `error`, `notice` | App | Ogni modulo offre lo stesso comportamento durante un invio |
+| `rating`, `comment`, `published` | Reviews | Riguardano soltanto la scheda aperta |
+| `code`, `uploaded` | BeerForm | Servono solo durante la creazione della birra |
+
+Sostituisci gradualmente il dialog provvisorio con quello di `App.jsx`. Trascrivi `open`, `detail` e `logout`. Poi scrivi `run(action)`. Questa funzione imposta `busy`, aspetta la Promise, mostra eventuali errori e in `finally` riabilita i pulsanti. `run` riceve una funzione da eseguire, ad esempio `run(async () => { … })`.
+
+## Passo 2 · Autentica l'utente
+
+1. In [LoginForm.jsx](../src/components/account/LoginForm.jsx) collega `onSubmit` al form. Chiama `preventDefault()` per mantenere la pagina. Leggi `new FormData(event.currentTarget)` prima delle operazioni asincrone.
+2. Estrai `username` e `password`. Applica `trim()` solo al nome. Passa a `api('auth/login', credentials, false)` un oggetto JSON con queste due proprietà. Il terzo argomento rende pubblica la richiesta.
+3. Scrivi `session.token = token` e attendi `api('auth/me')`. Il [client](../src/services/client.js) aggiunge il Bearer token. Passa il profilo al genitore con `onLogin`.
+4. In App aggiorna `user` e `page` con la destinazione memorizzata. Al ricaricamento verifica il token salvato. Registra e rimuovi il gestore `expired` dentro `useEffect`.
+5. In [Account.jsx](../src/components/account/Account.jsx) genera i pulsanti dall'oggetto `actions`. Il ruolo decide l'etichetta. Il server resta responsabile dei permessi.
+
+**Prova.** Apri «Aggiungi birra» da visitatore. Dopo il login dovrai trovarti direttamente nel modulo. Verifica anche «Esci». La chiave `token` in sessionStorage deve sparire, mentre `savedBeers` in localStorage rimane disponibile.
+
+## Passo 3 · Aggiungi le recensioni
+
+Scrivi [StarRating.jsx](../src/components/reviews/StarRating.jsx) con cinque pulsanti `type="button"`. Al clic passa al genitore un numero da 1 a 5 tramite `onChange(n)`. Con `value = 3` le prime tre stelle risultano colorate perché la condizione è `n <= value`.
+
+In [Reviews.jsx](../src/components/reviews/Reviews.jsx) carica `reviews?beer_id=` seguito dall'ID, usando `useRequest`. Collega `value` e `onChange` della textarea a `comment` e `setComment`. Disabilita l'invio finché il voto è zero o il testo contiene soltanto spazi.
+
+**Estratto della pubblicazione** da inserire nel gestore asincrono del modulo.
+
+```jsx
+// Il backend identifica l'autore dal token.
+const row = await api('reviews', {
+  beer_id: beerId,
+  voto: rating,
+  commento: comment.trim(),
+})
+// La funzione riceve la lista precedente e crea un array con la nuova recensione in testa.
+setPublished(previous => [row, ...previous])
+// Solo dopo la conferma cancelliamo voto e testo.
+setRating(0)
+setComment('')
+```
+
+Ripristina l'import e il ramo autenticato di [BeerDetail.jsx](../src/components/catalog/BeerDetail.jsx). Dopo la pubblicazione verifica che la recensione compaia subito e rimanga presente alla riapertura, quando viene riletta dal server.
+
+## Passo 4 · Costruisci un modulo riutilizzabile
+
+In [EntryForm.jsx](../src/components/forms/EntryForm.jsx) scrivi una volta sola il campo nome e il pulsante Salva. Inserisci `{children}` tra i due. I campi aggiuntivi arrivano dai componenti figli. Alla conferma, copia in `data` solo le stringhe non vuote, esegui `prepare` se presente, poi invia la POST a `resource`.
+
+| Modulo | Destinazione | Prova minima |
+| --- | --- | --- |
+| [LocationForm.jsx](../src/components/forms/LocationForm.jsx) | `POST /api/locations` | `{"nome":"Cantina di prova"}` |
+| [BreweryForm.jsx](../src/components/forms/BreweryForm.jsx) | `POST /api/breweries` | `{"nome":"Aurora","citta":"Torino","nazione":"Italia"}` |
+| [BeerForm.jsx](../src/components/forms/BeerForm.jsx) | `POST /api/beers` | `{"nome":"Aurora Rossa"}` |
+
+Inizia da LocationForm, che riusa direttamente il nome. Aggiungi città e nazione in BreweryForm. Nel menu personale verifica i due salvataggi prima di implementare la birra. Un 409 indica che hai scelto un nome o un codice già presente.
+
+## Passo 5 · Completa la birra e le due operazioni fotografiche
+
+In [BeerForm.jsx](../src/components/forms/BeerForm.jsx) costruisci prima i menu con `Promise.all`. Ogni opzione visualizza il nome ma invia l'ID. Per gli stili omonimi mostra anche EBC. Scegli i record creati al passo 4.
+
+Nel metodo `prepare` converti in numeri solo `birrificio_id`, `location_id`, `stile_id`, `abv` e `prezzo_acquisto` presenti. Il codice deve restare stringa.
+
+```json
+{
+  "nome": "Aurora Rossa",
+  "birrificio_id": 7,
+  "location_id": 2,
+  "abv": 0,
+  "prezzo_acquisto": 2.95,
+  "codice": "00123456"
+}
+```
+
+Sostituisci gli ID di esempio con quelli reali dell'ambiente di prova. Ora aggiungi i due selettori file.
+
+| Azione | Chiamata | Effetto sul form |
+| --- | --- | --- |
+| Leggi codice da una foto | `sendPhoto(file, 'photos/scan')` | `setCode(codice)` aggiorna il campo testo. Un QR oltre 250 caratteri va segnalato |
+| Foto della birra | `sendPhoto(file, 'photos')` durante il salvataggio | `data.foto_path` riceve la URL relativa. La successiva POST salva la birra |
+
+Il primo valore deve aggiornare l'input visibile, quindi usa `useState`. Il secondo può restare in `useRef` perché serve soltanto per riutilizzare l'upload dopo una POST fallita. Quando cambia il file, azzera `uploaded.current`. Se interrompi la creazione dopo l'upload, la foto già salvata rimane sul volume.
+
+## Passo 6 · Chiudi il ciclo
+
+Confronta [App.jsx](../src/App.jsx#L162) con il tuo esercizio. Completa la mappa `forms`, il gestore `saved` e le notifiche temporanee. All'arrivo di una nuova birra aggiungila in testa, azzera i filtri e apri il dettaglio. `key={page}` fa ripartire il dialog al cambio di schermata. Controlla che il testo di una recensione non riappaia nel modulo di creazione.
+
+[Verifica e pubblica →](06-verifica.md)
