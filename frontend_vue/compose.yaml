@@ -1,0 +1,14 @@
+services:
+  web:
+    build: .
+    image: lattinedibirra-web:local
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST:-lattinedibirra-api:3000}
+    networks:
+      reverse-proxy:
+        aliases:
+          - lattinedibirra-web
+networks:
+  reverse-proxy:
+    external: true

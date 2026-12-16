@@ -1,0 +1,24 @@
+# Lattine di Birra · Frontend
+
+Webapp Vue e Vite. Con il backend attivo eseguire dalla cartella frontend
+
+```sh
+npm ci
+npm run dev
+```
+
+Aprire http://127.0.0.1:5173. Il proxy di sviluppo usa http://127.0.0.1:4000 per /api e /foto. Per una porta diversa usare ad esempio `API_TARGET=http://127.0.0.1:3000 npm run dev`.
+
+Il catalogo legge l'elenco pubblico a pagine di 100 record. Le schede usano gli stessi dati. Le lattine illustrate sostituiscono le foto mancanti. Le preferite restano nel browser, condivise tra gli account dello stesso profilo. La sessione dura al massimo quanto il token e viene conservata nella scheda.
+
+Accedere con un account esistente. Premere il nome utente per aggiungere birrifici, location e birre. Creare prima le voci che si desidera selezionare nel modulo birra. Si può leggere il codice da una foto e allegare una foto separata per il catalogo. Per commentare aprire la scheda, selezionare le stelle e scrivere il testo. Utenti e amministratori condividono queste funzioni.
+
+## Verifiche
+
+`npm run build` genera dist. Con Chrome installato, server Vite avviato sulla porta 5173 e almeno una birra registrata, usare `npm test`. Il test apre una sessione isolata, legge il catalogo pubblico e simula login e scritture. Le schermate di prova vengono salvate nella cartella temporanea del sistema.
+
+## Container
+
+Eseguire `docker compose up -d --build` nella cartella frontend sulla rete esterna reverse-proxy. Impostare nel backend PORT=3000 per allinearsi al suo healthcheck, oppure configurare API_HOST nel frontend in base alla porta interna effettiva.
+
+In Nginx Proxy Manager indirizzare il dominio a lattinedibirra-web sulla porta HTTP 80, con TLS sul dominio. Configurare due custom location /api/ e /foto/ direttamente verso lattinedibirra-api sulla porta HTTP 3000 per conservare un singolo proxy davanti ad Express e il limite di login per IP. Consentire richieste di almeno 11 MiB per i file da 10 MiB. Senza custom location il proxy incluso nel frontend inoltra comunque queste richieste, ma il backend può applicare il limite di login all'intero proxy. Il Compose non pubblica porte.
