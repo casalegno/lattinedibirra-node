@@ -256,6 +256,36 @@ api.use('/users', admin);
  */
 api.post('/users', async (req, res) => res.status(201).json(await createUser(db, req.body)));
 
+// Per ogni pagina del catalogo basta una sola interrogazione aggiuntiva, anche con 100 birre.
+async function withRatings(name, result) {
+  // Le altre risorse conservano esattamente il formato originale.
+  if (name !== 'beers') return result;
+  // Trattiamo anche la scheda singola come una lista temporanea.
+  const beers = Array.isArray(result) ? result : [result];
+  // Una pagina vuota non richiede alcuna lettura delle recensioni.
+  if (!beers.length) return result;
+  // PostgreSQL calcola media e numero di voti senza trasferire commenti o autori.
+  const groups = await db.review.groupBy({
+    // Ogni birra ha il proprio gruppo, indipendentemente dalla paginazione delle recensioni.
+    by: ['beer_id'],
+    // Limitiamo il calcolo agli ID presenti nella risposta.
+    where: { beer_id: { in: beers.map(beer => beer.id) } },
+    // Prisma espone i due risultati come _avg.voto e _count.voto.
+    _avg: { voto: true }, _count: { voto: true }
+  });
+  // Una Map permette di trovare il gruppo a partire dall'ID, senza dipendere dall'ordine.
+  const ratings = new Map(groups.map(group => [group.beer_id, group]));
+  // Aggiungiamo i risultati mantenendo tutti i dati e l'ordine del catalogo.
+  const rows = beers.map(beer => {
+    // Una birra senza recensioni non ha un gruppo.
+    const group = ratings.get(beer.id);
+    // null distingue l'assenza di giudizi da un voto numerico.
+    return { ...beer, voto_medio: group?._avg.voto ?? null, numero_voti: group?._count.voto ?? 0 };
+  });
+  // Solo la rotta di elenco restituisce un array.
+  return Array.isArray(result) ? rows : rows[0];
+}
+
 /**
  * 6. Registrazione delle rotte. Il ciclo viene eseguito all'avvio. Ogni funzione registrata
  * conserva i riferimenti della propria iterazione anche dopo la fine del ciclo. Questo
@@ -294,7 +324,7 @@ for (const [name, resource] of Object.entries(resources)) {
   listRouter.get(path, async (req, res) => {
     const { q, limit = 25, offset = 0, ...where } = query.parse(req.query);
     if (q) where[search] = { contains: q, mode: 'insensitive' };
-    res.json(await model.findMany({ where, select, include, take: limit, skip: offset, orderBy: { id: 'desc' } }));
+    res.json(await withRatings(name, await model.findMany({ where, select, include, take: limit, skip: offset, orderBy: { id: 'desc' } })));
   });
 
   /**
@@ -303,7 +333,7 @@ for (const [name, resource] of Object.entries(resources)) {
    * 404 se il record manca. Per users serve il ruolo admin.
    */
   api.get(path + '/:id', async (req, res) => {
-    res.json(await model.findUniqueOrThrow({ where: { id: param.parse(req.params.id) }, select, include }));
+    res.json(await withRatings(name, await model.findUniqueOrThrow({ where: { id: param.parse(req.params.id) }, select, include })));
   });
   // continue passa alla prossima risorsa. Così styles rimane in sola lettura e users mantiene la
   // creazione dedicata.
@@ -317,7 +347,7 @@ for (const [name, resource] of Object.entries(resources)) {
   api.post(path, async (req, res) => {
     const data = schema.parse(req.body);
     if (owner) data[owner] = req.user.id;
-    res.status(201).json(await model.create({ data, include }));
+    res.status(201).json(await withRatings(name, await model.create({ data, include })));
   });
   // Per le recensioni omit esclude beer_id dalle modifiche, così la recensione resta collegata
   // alla birra originale.
@@ -332,12 +362,21 @@ for (const [name, resource] of Object.entries(resources)) {
    *
    * Per birre e recensioni il controllo avviene nella query. Per un utente ordinario devono
    * coincidere ID e autore. Se il record manca o appartiene ad altri si ottiene 404. Gli
-   * amministratori possono modificare anche i record senza autore.
+   * amministratori possono modificare anche i record senza autore. Per le birre l'autore
+   * ordinario può cambiare foto, prezzo e data di acquisto. Altri campi producono 403
+   * e impediscono l'intero aggiornamento.
    */
   api.patch(path + '/:id', owner ? (req, res, next) => next() : admin, async (req, res) => {
     const where = { id: param.parse(req.params.id) };
     if (owner && req.user.ruolo !== 'admin') where[owner] = req.user.id;
-    res.json(await model.update({ where, data: patch.parse(req.body), include }));
+    const data = patch.parse(req.body);
+    if (name === 'beers' && req.user.ruolo !== 'admin') {
+      const allowed = ['foto_path', 'prezzo_acquisto', 'data_acquisto'];
+      if (Object.keys(data).some(key => !allowed.includes(key))) {
+        return res.status(403).json({ error: 'Puoi modificare solo foto, prezzo e data di acquisto.' });
+      }
+    }
+    res.json(await withRatings(name, await model.update({ where, data, include })));
   });
 }
 

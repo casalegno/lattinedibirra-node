@@ -25,6 +25,10 @@ Ogni GET di elenco restituisce un array, anche vuoto, ordinato per id decrescent
 | /api/reviews | /api/reviews/:id | /api/reviews | /api/reviews/:id | Modifica per autore o admin |
 | /api/users | /api/users/:id | /api/users | — | Tutte le operazioni solo admin |
 
+Le risposte di elenco, dettaglio, creazione e modifica delle birre includono `voto_medio` e `numero_voti` in sola lettura. La media aritmetica usa tutte le votazioni della birra da 1 a 5, anche senza commento. In assenza di voti i valori sono rispettivamente `null` e `0`. La lista pubblica non include i testi delle recensioni.
+
+Con `PATCH /api/beers/:id` un amministratore può modificare tutti i campi di creazione. L'autore ordinario può cambiare soltanto `foto_path`, `prezzo_acquisto` e `data_acquisto`. Se mescola questi dati con altri campi di creazione il server rifiuta tutta la richiesta con 403.
+
 I record senza autore sono modificabili solo dagli admin. Il server ricava created_by e user_id dal token. Gli hash delle password non sono restituiti.
 
 ## Ricerca
@@ -71,7 +75,7 @@ BASE=https://birre.example.org/api
 curl -H 'Content-Type: application/json' -d '{"username":"anna","password":"sostituire-con-password-unica"}' "$BASE/auth/login"
 TOKEN='inserire-il-token-ricevuto'
 curl "$BASE/beers?q=rossa"
-curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"abv":5.4}' "$BASE/beers/12"
+curl -X PATCH -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"prezzo_acquisto":5.4}' "$BASE/beers/12"
 ```
 
 ## Errori

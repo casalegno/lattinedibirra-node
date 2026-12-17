@@ -40,9 +40,29 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   assert.equal((await call('beers?codice=' + nome))[0].id, id);
   token = (await call('auth/login', other, 200)).token;
   await call('users', undefined, 403);
-  await call('beers/' + id, { nome }, 404, 'PATCH');
+  // Un campo consentito resta protetto dal controllo sull'autore.
+  await call('beers/' + id, { prezzo_acquisto: 3 }, 404, 'PATCH');
+  // Creiamo una seconda birra senza voti per verificare anche la separazione delle medie.
+  const own = await call('beers', { nome: other.username });
+  assert.equal(own.voto_medio, null);
+  // Una richiesta mista non deve modificare neppure i campi consentiti.
+  await call('beers/' + own.id, { nome, prezzo_acquisto: 1 }, 403, 'PATCH');
+  assert.equal((await call('beers/' + own.id)).prezzo_acquisto, null);
+  // L'autore può aggiornare i tre dati di acquisto.
+  await call('beers/' + own.id, { prezzo_acquisto: 2, data_acquisto: '2026-01-03', foto_path: '/foto/test.webp' }, 200, 'PATCH');
   await call('reviews', { beer_id: id, voto: 6 }, 400);
   const review = await call('reviews', { beer_id: id, voto: 4 });
   await call('reviews/' + review.id, { voto: 5 }, 200, 'PATCH');
   assert.equal((await call('reviews?beer_id=' + id))[0].voto, 5);
+  // Il secondo utente vota e può modificare anche una birra altrui come admin.
+  token = (await call('auth/login', credentials, 200)).token;
+  await call('beers/' + own.id, { abv: 6 }, 200, 'PATCH');
+  await call('reviews', { beer_id: id, voto: 2 });
+  assert.equal((await call('beers/' + id)).voto_medio, 3.5);
+  // Anche un visitatore vede la media dei due voti senza scaricare le recensioni.
+  token = null;
+  const [rated] = await call('beers?codice=' + nome);
+  assert.equal(rated.numero_voti, 2);
+  assert.equal(rated.voto_medio, 3.5);
+  assert.equal(rated.reviews, undefined);
 });
