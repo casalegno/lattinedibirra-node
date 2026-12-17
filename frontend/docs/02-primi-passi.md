@@ -21,7 +21,7 @@ Porta in questa nuova cartella i due manifest originali, [package.json](../packa
 | [vite.config.js](../vite.config.js) | Il plugin React e il proxy per `/api` e `/foto`. Il proxy servirà alla tappa 4 |
 | [style.css](../style.css) | Riusa il foglio esistente per concentrarti su React. Cerca `.grid` e `.art` |
 | [src/main.jsx](../src/main.jsx) | Importa font e CSS. Collega `createRoot` al nodo HTML e chiama `root.render(<App />)` |
-| [src/components/catalog/Can.jsx](../src/components/catalog/Can.jsx) | Riporta il componente completo della prima lezione con le otto palette |
+| [src/components/catalog/Can.jsx](../src/components/catalog/Can.jsx) | Riporta il componente e tutta la cartella [src/components/svg](../src/components/svg/index.js) accanto a catalog |
 
 Puoi trascrivere i file o copiarli dal progetto originale mantenendo la struttura. Per capire una riga di JSX, prova a dire a voce quale elemento dovrebbe comparire sullo schermo.
 
