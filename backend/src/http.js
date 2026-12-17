@@ -360,12 +360,14 @@ app.use((err, req, res, next) => {
   });
   // Usiamo il codice Prisma come chiave. P2002 indica duplicato, P2003 riferimento non valido,
   // P2025 record assente e P1001 database irraggiungibile.
-  const status = { P2002: 409, P2003: 422, P2025: 404, P1001: 503 }[err.code]
+  // Gli errori di inizializzazione usano errorCode, gli errori delle query usano code.
+  const code = err.code ?? err.errorCode;
+  const status = { P2002: 409, P2003: 422, P2025: 404, P1000: 503, P1001: 503, P1002: 503, P1003: 503 }[code]
     // Se manca una corrispondenza, conserviamo gli errori HTTP 4xx già riconosciuti, altrimenti
     // scegliamo 500.
     || (err.status >= 400 && err.status < 500 ? err.status : 500);
   // Per gli errori del server registriamo nome e codice senza stampare il corpo della richiesta.
-  if (status >= 500) console.error(err.name, err.code);
+  if (status >= 500) console.error(err.name, code);
   // STATUS_CODES associa il numero HTTP a una descrizione standard, evitando di inviare al client
   // i dettagli interni dell'eccezione.
   res.status(status).json({ error: require('node:http').STATUS_CODES[status] });

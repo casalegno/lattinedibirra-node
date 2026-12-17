@@ -6,6 +6,6 @@ COPY prisma ./prisma
 RUN npm ci && npm run db:generate && mkdir -p data/foto && chown -R node:node data
 COPY src ./src
 COPY db ./db
-ENV NODE_ENV=production
+ENV NODE_ENV=production PORT=3000
 USER node
 CMD ["node", "src/index.js"]

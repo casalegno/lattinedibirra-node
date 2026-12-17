@@ -29,7 +29,7 @@ npm run dev
 npm start
 ```
 
-Il processo usa PORT oppure 4000 in locale. Per il Compose attuale impostare PORT=3000 nel file .env del container. Per creare un amministratore da terminale Bash senza scrivere la password nella cronologia usare
+Il processo usa PORT oppure 4000 in locale. Il Compose imposta direttamente PORT=3000 nel container. Per creare un amministratore da terminale Bash senza scrivere la password nella cronologia usare
 
 ```bash
 export ADMIN_USERNAME=admin
@@ -69,3 +69,30 @@ Usare un database di prova separato già inizializzato con db:init. Eseguire `TE
 Impostare WIDTH e HEIGHT (da 1 a 8192 pixel, predefiniti 500), QUALITY (da 1 a 100, predefinito 80) e MAX_UPLOAD_MB (da 1 a 50 MiB, predefinito 10). Riavviare Node dopo le modifiche o ricreare il container. Le impostazioni valgono per i nuovi caricamenti. Con il limite predefinito si può usare `client_max_body_size 11m;` in Nginx Proxy Manager.
 
 [Caricamento foto](API.md#foto-delle-birre) con Multer e Sharp. I file in data/foto sono pubblici. Il server conserva solo il WebP generato. Cambiare foto o abbandonare la creazione della birra lascia il file sul volume.
+
+## Collegamento dei container
+
+Collegare postgres, lattinedibirra-api e lattinedibirra-web alla stessa rete esterna reverse-proxy. Il Compose del backend imposta la porta interna 3000 e usa postgres sulla porta interna 5432, anche quando il file .env locale contiene PGHOST=localhost. Si possono cambiare host e porta del database con DOCKER_PGHOST e DOCKER_PGPORT. Con DATABASE_URL valorizzata prevale la URL completa, che deve puntare al database raggiungibile da Docker.
+
+Nel file .env dello stack backend impostare PGDATABASE, PGUSER e PGPASSWORD per il database del container postgres e un JWT_SECRET dedicato. Se il gestore usa solo variabili della UI, inoltrarle al servizio con environment e rimuovere env_file quando il file manca. Ricreare il servizio dopo aver modificato il Compose. Non inizializzare il database per risolvere un problema di rete.
+
+Nella console del container API eseguire i controlli in ordine.
+
+```sh
+node -e "console.log(process.env.PORT, process.env.PGHOST, process.env.PGPORT, Boolean(process.env.DATABASE_URL))"
+node -e "require('node:dns').lookup('postgres',console.log)"
+npm run db:check
+node -e "fetch('http://127.0.0.1:3000/health').then(async r=>console.log(r.status,await r.text()))"
+```
+
+Con i valori predefiniti attendersi 3000, postgres, 5432, false. Se la risoluzione DNS fallisce verificare la rete e l'alias. Un 5xx da /health indica che Node ha risposto ma la query di controllo non è riuscita. Nei log Prisma P1000 indica credenziali rifiutate, P1001 server irraggiungibile e P1003 database assente.
+
+Nella console del container web verificare il collegamento diretto e il passaggio attraverso il suo Nginx.
+
+```sh
+wget -qO- http://lattinedibirra-api:3000/health
+wget -qO- http://127.0.0.1/health
+wget -qO- 'http://127.0.0.1/api/beers?limit=1'
+```
+
+Le prime due prove devono restituire JSON con ok uguale a true. Se arriva HTML, controllare che il frontend usi il template aggiornato. Se la prova diretta funziona e il proxy fallisce, controllare API_HOST e la configurazione generata in /etc/nginx/conf.d/default.conf. Dal dominio Nginx Proxy Manager deve inoltrare le richieste al web sulla porta 80, con eventuali percorsi diretti /api/ e /foto/ verso lattinedibirra-api sulla porta 3000 senza riscrivere il percorso.
