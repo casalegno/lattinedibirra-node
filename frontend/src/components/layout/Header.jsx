@@ -30,8 +30,7 @@ export default function Header({ user, favorites, onTab, onAccount }) {
         </div>
         {/* ?. consente di leggere username anche quando user è ancora null. */}
         <button className="access" onClick={onAccount}>
-          <UserRound />
-          {user?.username || 'Accedi'}
+          {user?.username ?<UserRound /> : 'Accedi'}
         </button>
       </nav>
     </header>
