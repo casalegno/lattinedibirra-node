@@ -5,15 +5,15 @@ import { svgImage, activeMotifs } from '../svg'
 
 // Ogni riga contiene sfondo, colore della lattina, motivo e colore dei testi.
 const palettes = [
-  ['#e5d7ee', '#532680', '#fab5c2', '#f8e98c'],
-  ['#f5d6c3', '#b03920', '#ffbd5e', '#fff3ba'],
-  ['#d3e4ee', '#194f8c', '#79b8cd', '#ffe1a0'],
-  ['#efd7cd', '#a83229', '#ec7751', '#fff1bb'],
-  ['#e6e2bf', '#1e553d', '#b0bc58', '#ffe194'],
-  ['#eddccb', '#843d29', '#d58d57', '#fff1ce'],
-  ['#d4e5d9', '#10574f', '#65aea0', '#ffda7c'],
-  ['#ebd6de', '#83264f', '#da8094', '#ffd184'],
-  ['#ebd6de', '#484848', '#261c0a', '#543f1d'],
+  ['#e5d7ee', '#532680', '#fab5c2', '#f8e98c', '#9c6ade', '#2d1447'],
+  ['#f5d6c3', '#b03920', '#ffbd5e', '#fff3ba', '#e06d3b', '#5c190e'],
+  ['#d3e4ee', '#194f8c', '#79b8cd', '#ffe1a0', '#3d85b8', '#0e2c4f'],
+  ['#efd7cd', '#a83229', '#ec7751', '#fff1bb', '#d45339', '#591712'],
+  ['#e6e2bf', '#1e553d', '#b0bc58', '#ffe194', '#588c52', '#103022'],
+  ['#eddccb', '#843d29', '#d58d57', '#fff1ce', '#b5633d', '#471e13'],
+  ['#d4e5d9', '#10574f', '#65aea0', '#ffda7c', '#2f8275', '#09302b'],
+  ['#ebd6de', '#83264f', '#da8094', '#ffd184', '#b84b70', '#471229'],
+  ['#ebd6de', '#484848', '#261c0a', '#543f1d', '#8c7a6b', '#14110d'],
 ]
 
 // La prop beer è il record ricevuto dal catalogo o dalla scheda di dettaglio.
@@ -44,9 +44,20 @@ export default function Can({ beer, motif }) {
   // La maiuscola indica a React che Motif è un componente e non un tag HTML.
   const Motif = svgImage[svgName]
 
+  const artStyle = !photo?{
+    backgroundColor:'#3054D7',
+    background: `linear-gradient(0deg,
+     rgba(48, 84, 215, 1) 0%,
+     rgba(96, 123, 224, 1) 28%,
+     rgba(23, 44, 120, 1) 50%,
+     rgba(23, 44, 120, 1) 55%,
+     rgba(96, 123, 224, 1) 73%,
+     rgba(48, 84, 215, 1) 100%)
+     `}
+    :{backgroundColor:p[0]};
   // Il ternario sceglie fra foto e illustrazione. lazy rimanda il download delle foto lontane.
   return (
-    <div className="art" style={{ backgroundColor: photo ? '#f0ede6' : p[0] }}>
+    <div className="art" style={artStyle}>
       {photo ? (
         <img
           src={photoUrl}

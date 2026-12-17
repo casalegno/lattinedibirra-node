@@ -10,7 +10,7 @@ export default function Sun({ p }) {
   return (
     <>
       {/* Il disco di raggio 26 crea lo sfondo luminoso dietro ai raggi. */}
-      <circle cx="110" cy="124" r="26" fill={p[3]} />
+      <circle cx="110" cy="124" r="26" fill={p[5]} />
       {/* Riunisce raggi, centro del sole e colline. Gli elementi successivi coprono quelli precedenti. */}
       <g>
         {Array.from({ length: 20 }, (_, i) => i + 1).map((n) => (
@@ -19,7 +19,7 @@ export default function Sun({ p }) {
             key={n}
             d={`M109 117L106 ${rayTipY}H114L111 117Z`}
             transform={'rotate(' + n * 18 + ' 110 124)'}
-            fill={p[2]}
+            fill={p[[2,4][n%2]]}
           />
         ))}
         {/* Il disco centrale di raggio 15 copre le estremità interne dei venti raggi. */}
