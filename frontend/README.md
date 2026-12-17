@@ -37,7 +37,7 @@ La logica separata dalla grafica si trova in `src/hooks/useCatalog.js` (filtri e
 
 ## Container
 
-Eseguire `docker compose up -d --build` nella cartella frontend sulla rete esterna reverse-proxy. Impostare nel backend PORT=3000 per allinearsi al suo healthcheck, oppure configurare API_HOST nel frontend in base alla porta interna effettiva.
+Per lo [stack unico Portainer](../portainer.md) usa il [Compose della radice](../compose.yaml). Il web ascolta sulla porta interna 80 e inoltra /api/ e /foto/ verso lattinedibirra-api:3000. Per /health configura una Custom Location diretta verso l'API. I file della sottocartella servono solo per l'avvio separato.
 
 In Nginx Proxy Manager indirizzare il dominio a lattinedibirra-web sulla porta HTTP 80, con TLS sul dominio. Configurare due custom location /api/ e /foto/ direttamente verso lattinedibirra-api sulla porta HTTP 3000 per conservare un singolo proxy davanti ad Express e il limite di login per IP. Consentire richieste di almeno 11 MiB per i file da 10 MiB. Senza custom location il proxy incluso nel frontend inoltra comunque queste richieste, ma il backend può applicare il limite di login all'intero proxy. Il Compose non pubblica porte.
 

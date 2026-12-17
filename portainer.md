@@ -10,7 +10,7 @@ Browser → HTTPS → Nginx Proxy Manager
                                               └── /app/data/foto
 ```
 
-Il frontend include anche un proxy per `/api/`, `/foto/` e `/health`. Gli alias Docker restano gli stessi del deploy precedente. Le porte dei due servizi sono interne. PostgreSQL, Nginx Proxy Manager, la rete e il volume restano esterni allo stack.
+Il frontend include anche un proxy per `/api/` e `/foto/`. Per esporre `/health` dal dominio configura il percorso diretto del capitolo 5. Gli alias Docker restano gli stessi del deploy precedente. Le porte dei due servizi sono interne. PostgreSQL, Nginx Proxy Manager, la rete e il volume restano esterni allo stack.
 
 ## 1. Prima di sostituire i due stack
 
@@ -30,7 +30,7 @@ Portainer deve poter leggere sia il Compose sia i sorgenti. Il solo contenuto di
 
 Prima di procedere, verifica su GitHub che il branch selezionato contenga **nella radice** `Dockerfile`, `compose.yaml`, `.dockerignore`, `backend/` e `frontend/`. Il branch di lavoro al momento della migrazione si chiama `singleDocker`. Se è ancora solo locale, pubblica il commit con le modifiche prima di selezionarlo. Se la migrazione è già stata integrata in `main`, seleziona `main`.
 
-**Controllo dei file prima del push.** Verifica con `git status --short` e `git diff --cached --stat` che siano incluse anche le rimozioni dei vecchi file. Evita credenziali, fotografie e dump. Nel repository è già tracciato un dump SQL sotto `backend/db`. Il [.dockerignore](.dockerignore) lo esclude dalla build, ma Portainer scarica il repository. Valuta il contenuto e la visibilità del repository prima di distribuirlo.
+**Controllo dei file prima del push.** Verifica con `git status --short` e `git diff --cached --stat` quali modifiche verranno pubblicate. I file Docker nelle sottocartelle servono soltanto per i deploy separati. Dopo il collaudo puoi rimuovere Dockerfile, compose.yaml e .dockerignore da backend e frontend se i vecchi stack non li usano più. Mantieni frontend/nginx.conf.template. Evita credenziali, fotografie e dump. Nel repository è già tracciato un dump SQL sotto `backend/db`. Il [.dockerignore](.dockerignore) lo esclude dalla build, ma Portainer scarica il repository. Valuta il contenuto e la visibilità del repository prima di distribuirlo.
 
 1. In Portainer apri **Stacks → Add stack**. Assegna il nome `lattinedibirra` e seleziona **Repository**.
 2. Compila i campi della tabella. Se GitHub richiede autenticazione, usa credenziali con accesso in lettura al repository. Evita di inserire il token nella URL.
@@ -115,11 +115,10 @@ Nella console `/bin/sh` del container web controlla prima il collegamento dirett
 
 ```sh
 wget -qO- http://lattinedibirra-api:3000/health
-wget -qO- http://127.0.0.1/health
 wget -qO- 'http://127.0.0.1/api/beers?limit=1'
 ```
 
-Le prime due richieste devono restituire JSON con `ok` uguale a `true`. L'ultima deve restituire un array JSON anche quando il catalogo è vuoto.
+La prima richiesta deve restituire JSON con `ok` uguale a `true`. La seconda deve restituire un array JSON anche quando il catalogo è vuoto.
 
 ## 5. Nginx Proxy Manager
 
@@ -139,7 +138,7 @@ Per il limite predefinito da 10 MiB consenti il margine del corpo multipart nell
 client_max_body_size 11m;
 ```
 
-Senza le Custom Locations il [proxy web](frontend/nginx.conf.template) inoltra comunque le richieste. Con due proxy il limite di login per IP potrebbe essere condiviso tra utenti diversi. Se aumenti MAX_UPLOAD_MB allinea i limiti di entrambi i proxy utilizzati.
+Senza le Custom Locations il [proxy web](frontend/nginx.conf.template) inoltra le richieste /api/ e /foto/. Per /health il web restituisce la pagina React se manca il percorso diretto. Con due proxy il limite di login per IP potrebbe essere condiviso tra utenti diversi. Se aumenti MAX_UPLOAD_MB allinea i limiti di entrambi i proxy utilizzati.
 
 Apri il dominio, controlla `/health`, `/api/beers?limit=1` e una foto già registrata. Prova il login. Dopo il cambio di container, se Nginx Proxy Manager continua a puntare a un vecchio indirizzo IP, salva nuovamente il Proxy Host e ripeti i controlli.
 

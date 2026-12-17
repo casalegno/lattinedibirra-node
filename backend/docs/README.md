@@ -86,8 +86,7 @@ Nella console del container web verificare il collegamento diretto e il passaggi
 
 ```sh
 wget -qO- http://lattinedibirra-api:3000/health
-wget -qO- http://127.0.0.1/health
 wget -qO- 'http://127.0.0.1/api/beers?limit=1'
 ```
 
-Le prime due prove devono restituire JSON con ok uguale a true. Se arriva HTML, controllare che il frontend usi il template aggiornato. Se la prova diretta funziona e il proxy fallisce, controllare API_HOST e la configurazione generata in /etc/nginx/conf.d/default.conf. Dal dominio Nginx Proxy Manager deve inoltrare le richieste al web sulla porta 80, con eventuali percorsi diretti /api/ e /foto/ verso lattinedibirra-api sulla porta 3000 senza riscrivere il percorso.
+La prima prova deve restituire JSON con ok uguale a true e la seconda un array JSON. Per /health dal dominio configura il percorso diretto verso l'API. Se la prova diretta funziona e il proxy fallisce, controllare API_HOST e la configurazione generata in /etc/nginx/conf.d/default.conf. Dal dominio Nginx Proxy Manager deve inoltrare le richieste al web sulla porta 80, con eventuali percorsi diretti /api/ e /foto/ verso lattinedibirra-api sulla porta 3000 senza riscrivere il percorso.
