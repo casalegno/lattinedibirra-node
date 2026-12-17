@@ -1,0 +1,71 @@
+services:
+  api:
+    # Il target sceglie lo stadio del Dockerfile da usare come immagine finale.
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    init: true
+    environment:
+      # Sul bridge Docker API, Nginx e controllo di salute usano la stessa porta interna.
+      PORT: "3000"
+      # Il DNS di reverse-proxy risolve il nome del container PostgreSQL.
+      PGHOST: ${DOCKER_PGHOST:-postgres}
+      PGPORT: "${DOCKER_PGPORT:-5432}"
+      # Portainer sostituisce le variabili dello stack prima di creare il container.
+      PGDATABASE: "${PGDATABASE:-birre}"
+      PGUSER: "${PGUSER:-birre}"
+      PGPASSWORD: "${PGPASSWORD:-}"
+      DATABASE_URL: "${DATABASE_URL:-}"
+      JWT_SECRET: "${JWT_SECRET:?Impostare JWT_SECRET nelle variabili dello stack}"
+      WIDTH: "${WIDTH:-500}"
+      HEIGHT: "${HEIGHT:-500}"
+      QUALITY: "${QUALITY:-80}"
+      MAX_UPLOAD_MB: "${MAX_UPLOAD_MB:-10}"
+    volumes:
+      - data:/app/data
+    networks:
+      reverse-proxy:
+        aliases:
+          - lattinedibirra-api
+    healthcheck:
+      # Docker conserva il messaggio del controllo fallito nella cronologia di Health.
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          fetch('http://127.0.0.1:' + process.env.PORT + '/health', { signal: AbortSignal.timeout(4000) })
+            .then(r => {
+              if (!r.ok) throw new Error('API raggiungibile, /health HTTP ' + r.status + '. Verifica PostgreSQL e i log API.');
+            })
+            .catch(error => {
+              console.error(error.cause?.code || error.message);
+              process.exitCode = 1;
+            });
+      start_period: 15s
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  web:
+    # Il secondo target produce il container Nginx con la webapp React.
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST:-lattinedibirra-api:3000}
+    networks:
+      reverse-proxy:
+        aliases:
+          - lattinedibirra-web
+
+volumes:
+  data:
+    external: true
+    name: ${DATA_VOLUME:-lattinedibirra-data}
+
+networks:
+  reverse-proxy:
+    external: true

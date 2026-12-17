@@ -1,0 +1,26 @@
+# Il contesto parte dalla radice. Includiamo solo i file necessari ai due target.
+**
+!Dockerfile
+!backend/
+!backend/package.json
+!backend/package-lock.json
+!backend/src/
+!backend/src/**
+!backend/prisma/
+!backend/prisma/schema.prisma
+!backend/db/
+!backend/db/init.sql
+!frontend/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/src/
+!frontend/src/**
+!frontend/index.html
+!frontend/style.css
+!frontend/vite.config.js
+!frontend/nginx.conf.template
+**/.env*
+**/node_modules
+**/.git
+**/*.pem
+**/*.key
