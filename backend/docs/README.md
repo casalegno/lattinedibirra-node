@@ -1,6 +1,6 @@
 # Lattine di Birra
 
-Backend REST Node.js 22, Express e Prisma per PostgreSQL esterno. Il frontend è previsto in una fase successiva. Vedi [API ed esempi](API.md).
+Backend REST Node.js 22, Express e Prisma per PostgreSQL esterno. Il frontend React è distribuito nello stesso stack. Vedi [API ed esempi](API.md).
 
 ## Configurazione
 
@@ -43,20 +43,15 @@ Il comando inserisce un nuovo account e non sostituisce utenti esistenti. Autent
 
 ## Portainer e Dockhand
 
-Sul nodo Docker verificare la rete esistente e preparare una volta il volume esterno, adattando il nome se si cambia DATA_VOLUME.
+Usa la [guida Portainer](../../portainer.md) e il [Compose unico](../../compose.yaml) nella radice di lattineDiBirra. L'API e il web sono due servizi separati. Per una verifica da terminale, configura le variabili Docker nella radice e dalla stessa cartella esegui
 
 ```sh
-docker network inspect reverse-proxy
-docker volume create lattinedibirra-data
+docker compose config --quiet
 docker compose build
-docker compose run --rm server npm run db:check
-docker compose up -d
-docker compose ps
+docker compose run --rm api npm run db:check
 ```
 
-Distribuire lo stack dalla directory backend con .env disponibile sul nodo di deploy. Se il gestore non supporta la build, preparare l'immagine sul nodo o in un registry, impostare BACKEND_IMAGE e rimuovere build dal Compose dello stack. Con variabili inserite solo nella UI sostituire env_file con environment che inoltri PG*, JWT_SECRET o DATABASE_URL e JWT_SECRET. Per creare il primo admin dal nodo usare gli export sopra e sostituire il comando npm con `docker compose run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD server npm run db:admin`.
-
-In Nginx Proxy Manager configurare un Proxy Host HTTPS, destinazione HTTP, hostname lattinedibirra-api e porta 3000. Mantenere i percorsi /api e /health. Nessuna porta pubblicata sull'host. Il server considera attendibile un proxy per il limite di login. Verificare gli header inoltrati e limitare l'accesso alla rete a container fidati.
+Per creare il primo amministratore da terminale dopo gli export indicati sopra usa `docker compose run --rm -e ADMIN_USERNAME -e ADMIN_PASSWORD api npm run db:admin`. Non avviare un secondo stack con gli stessi alias.
 
 Il volume è montato in /app/data. Garantire scrittura all'utente node (UID 1000) su foto/ e includere il volume nei backup. Il proxy deve inoltrare anche /foto/ e accettare richieste più grandi del limite del file per includere i dati multipart. La cartella locale data non viene copiata nel volume automaticamente.
 
@@ -74,7 +69,7 @@ Impostare WIDTH e HEIGHT (da 1 a 8192 pixel, predefiniti 500), QUALITY (da 1 a 1
 
 Collegare postgres, lattinedibirra-api e lattinedibirra-web alla stessa rete esterna reverse-proxy. Il Compose del backend imposta la porta interna 3000 e usa postgres sulla porta interna 5432, anche quando il file .env locale contiene PGHOST=localhost. Si possono cambiare host e porta del database con DOCKER_PGHOST e DOCKER_PGPORT. Con DATABASE_URL valorizzata prevale la URL completa, che deve puntare al database raggiungibile da Docker.
 
-Nel file .env dello stack backend impostare PGDATABASE, PGUSER e PGPASSWORD per il database del container postgres e un JWT_SECRET dedicato. Se il gestore usa solo variabili della UI, inoltrarle al servizio con environment e rimuovere env_file quando il file manca. Ricreare il servizio dopo aver modificato il Compose. Non inizializzare il database per risolvere un problema di rete.
+In Portainer imposta le variabili dello stack seguendo la [guida](../../portainer.md). Il Compose le trasmette al servizio API. Il file backend/.env resta destinato allo sviluppo locale.
 
 Nella console del container API eseguire i controlli in ordine.
 

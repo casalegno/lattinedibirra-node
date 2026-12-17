@@ -32,11 +32,11 @@ La build produce `dist`. Il test Playwright apre la pagina di sviluppo, cattura 
 
 ## Passo 3 · Ricostruisci il deploy
 
-1. Riproduci [Dockerfile backend](../../backend/Dockerfile), [.dockerignore backend](../../backend/.dockerignore) e [Compose backend](../../backend/compose.yaml). Genera Prisma nell'immagine, tieni il database esterno e monta il volume su `/app/data`.
-2. Nel file ambiente del container backend usa `PORT=3000` per allinearti al controllo di salute. Con avvio locale il valore predefinito è 4000. PGHOST deve essere raggiungibile dal container.
-3. Riproduci [Dockerfile frontend](../Dockerfile), [.dockerignore frontend](../.dockerignore), [configurazione Nginx](../nginx.conf.template) e [Compose frontend](../compose.yaml). Lo stadio Node compila React, Nginx serve il contenuto di `dist`.
-4. Sul nodo Docker controlla `docker network inspect reverse-proxy` e `docker volume inspect lattinedibirra-data`. Se è una nuova installazione e manca il volume, crealo con `docker volume create lattinedibirra-data`. Se hai configurato DATA_VOLUME usa il nome corrispondente.
-5. Dalle due cartelle esegui separatamente `docker compose config --quiet`. Per avviare gli stack sulla macchina di destinazione usa `docker compose up -d --build` prima nel backend e poi nel frontend. Verifica lo stato con `docker compose ps`. I file forniti non pubblicano porte sull'host.
+1. Nella radice del progetto riproduci il [Dockerfile](../../Dockerfile), il [.dockerignore](../../.dockerignore) e il [Compose](../../compose.yaml). Il target api genera Prisma, mentre web-build compila React e web serve i file con Nginx.
+2. Mantieni il [template Nginx](../nginx.conf.template) nella cartella frontend. La porta interna API è 3000 e quella del web è 80.
+3. Controlla che la rete reverse-proxy e il volume delle foto esistano già. Il container postgres resta esterno e deve essere raggiungibile sulla stessa rete.
+4. Configura le variabili del capitolo 3 della [guida Portainer](../../portainer.md). Per le verifiche CLI usa un file .env nella radice.
+5. Dalla radice esegui `docker compose config --quiet` e `docker compose build`. Scegli un solo metodo di avvio, Portainer oppure `docker compose up -d` dalla radice.
 6. In Nginx Proxy Manager configura il dominio HTTPS e instrada le richieste sulla rete esterna come indicato sotto. Il limite upload del proxy deve superare il peso massimo dell'immagine, per esempio 11 MiB per file da 10 MiB.
 
 | Percorso sul dominio | Destinazione HTTP |
