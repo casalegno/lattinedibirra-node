@@ -44,7 +44,7 @@ export default function Can({ beer, motif }) {
   // La maiuscola indica a React che Motif è un componente e non un tag HTML.
   const Motif = svgImage[svgName]
 
-  const artStyle = !photo?{
+  const artStyle = photo?{
     backgroundColor:'#3054D7',
     background: `linear-gradient(0deg,
      rgba(48, 84, 215, 1) 0%,
