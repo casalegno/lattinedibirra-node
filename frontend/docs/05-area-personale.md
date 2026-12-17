@@ -102,3 +102,9 @@ Il primo valore deve aggiornare l'input visibile, quindi usa `useState`. Il seco
 Confronta [App.jsx](../src/App.jsx#L162) con il tuo esercizio. Completa la mappa `forms`, il gestore `saved` e le notifiche temporanee. All'arrivo di una nuova birra aggiungila in testa, azzera i filtri e apri il dettaglio. `key={page}` fa ripartire il dialog al cambio di schermata. Controlla che il testo di una recensione non riappaia nel modulo di creazione.
 
 [Verifica e pubblica →](06-verifica.md)
+
+## Colore della birra e stile
+
+[StyleColor.jsx](../src/components/forms/StyleColor.jsx) gestisce separatamente lo stile e la posizione del cursore. La scelta dello stile porta il cursore alla più vicina delle dodici tacche EBC. A parità di distanza prevale quella più chiara. Il riferimento EBC e SRM dello stile rimane visibile anche dopo una correzione manuale. Uno stile privo di EBC lascia invariata la scelta.
+
+Per esempio, seleziona Pilsener tedesca (6 EBC, SRM 3) e sposta il cursore su 12 EBC. Il modulo conserva lo stile Pilsener e invia il campo colore come testo `12 EBC`. Il cursore iniziale propone 8 EBC ma il campo resta facoltativo finché non confermi il valore, muovi il cursore o scegli uno stile con EBC.

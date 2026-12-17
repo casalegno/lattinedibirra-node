@@ -1,0 +1,127 @@
+// I due stati separati permettono di correggere il colore senza cambiare lo stile.
+import { useState } from 'react'
+// Le regole del cursore sono limitate al componente.
+import './StyleColor.css'
+
+// Ogni posizione rappresenta una tacca della scala fornita. Le distanze EBC sono irregolari.
+const colors = [
+  { ebc: 4, hex: '#fee788', name: 'Pale Straw' },
+  { ebc: 6, hex: '#fec62d', name: 'Straw' },
+  { ebc: 8, hex: '#f2ab27', name: 'Pale Gold' },
+  { ebc: 12, hex: '#e19336', name: 'Deep Gold' },
+  { ebc: 18, hex: '#d27836', name: 'Pale Amber' },
+  { ebc: 25, hex: '#bc5b31', name: 'Medium Amber' },
+  { ebc: 30, hex: '#a14223', name: 'Deep Amber' },
+  { ebc: 35, hex: '#812714', name: 'Amber Brown' },
+  { ebc: 39, hex: '#6c0f09', name: 'Brown' },
+  { ebc: 47, hex: '#550506', name: 'Ruby Brown' },
+  { ebc: 59, hex: '#410405', name: 'Deep Brown' },
+  { ebc: 79, hex: '#2e0102', name: 'Black' },
+]
+
+// Senza percentuali esplicite il browser distribuisce i colori a intervalli uguali.
+const gradient =
+  'linear-gradient(to right, ' + colors.map((c) => c.hex).join(', ') + ')'
+
+// Restituiamo la posizione più vicina all'EBC dello stile, anche fuori scala.
+function nearest(ebc) {
+  // reduce confronta ogni distanza con la migliore trovata finora.
+  return colors.reduce((best, color, index) => {
+    // Con <, a parità di distanza resta selezionata la tacca più chiara.
+    return Math.abs(color.ebc - ebc) < Math.abs(colors[best].ebc - ebc)
+      ? index
+      : best
+  }, 0)
+}
+
+// BeerForm passa gli stili già caricati da GET /api/styles.
+export default function StyleColor({ styles = [] }) {
+  // Il valore del menu HTML è una stringa, anche per gli ID numerici.
+  const [styleId, setStyleId] = useState('')
+  // null indica che il colore facoltativo non è stato ancora specificato.
+  const [index, setIndex] = useState(null)
+  // Usiamo l'ID perché più stili possono avere lo stesso nome.
+  const style = styles.find((item) => String(item.id) === styleId)
+  // In assenza di scelta il cursore parte dalla terza tacca, come nell'esempio.
+  const color = colors[index ?? 2]
+  // L'etichetta comunica anche il nome del colore a chi non distingue le tonalità.
+  const label = 'EBC ' + color.ebc + ' — ' + color.name
+
+  function changeStyle(event) {
+    // Leggiamo subito il nuovo ID perché React aggiorna lo stato al prossimo rendering.
+    const id = event.target.value
+    // Aggiorniamo il menu indipendentemente dalla disponibilità del colore.
+    setStyleId(id)
+    // Cerchiamo il valore di riferimento del nuovo stile.
+    const ebc = styles.find((item) => String(item.id) === id)?.ebc
+    // Se lo stile non indica un EBC conserviamo l'eventuale scelta manuale.
+    if (ebc != null) setIndex(nearest(ebc))
+  }
+
+  return (
+    <>
+      <label>
+        Stile
+        <select name="stile_id" value={styleId} onChange={changeStyle}>
+          <option value="">Seleziona</option>
+          {styles.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.nome}
+              {item.ebc != null ? ' · ' + item.ebc + ' EBC' : ''}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="ebc">
+        <div className="ebc-heading">
+          <label htmlFor="colore_indice">Colore (EBC)</label>
+          {/* Il campione segue la tacca scelta, anche quando lo stile resta invariato. */}
+          <output htmlFor="colore_indice">
+            <span aria-hidden="true" style={{ backgroundColor: color.hex }} />
+            {label}
+          </output>
+        </div>
+        {/* Il range controlla solo l'indice. Non ha name perché la POST accetta solo colore. */}
+        <input
+          type="range"
+          id="colore_indice"
+          min="0"
+          max={colors.length - 1}
+          step="1"
+          value={index ?? 2}
+          aria-valuetext={label}
+          style={{ '--gradient': gradient }}
+          onChange={(event) => setIndex(event.target.valueAsNumber)}
+        />
+        {/* Le tacche sono equidistanti come le posizioni del cursore. */}
+        <div className="ebc-scale" aria-hidden="true">
+          {colors.map((c) => (
+            <span key={c.ebc}>{c.ebc}</span>
+          ))}
+        </div>
+        {/* Un valore vuoto viene omesso da EntryForm. La posizione zero è valida e vale 4 EBC. */}
+        <input
+          type="hidden"
+          name="colore"
+          value={index == null ? '' : color.ebc + ' EBC'}
+        />
+        {style?.ebc != null && (
+          <p className="ebc-reference">
+            Stile collegato: {style.nome} (EBC {style.ebc})
+            {style.srm != null && ' · SRM ' + style.srm}
+          </p>
+        )}
+        {/* Il primo comando permette anche di confermare la tacca iniziale senza spostarla. */}
+        {index == null ? (
+          <button type="button" onClick={() => setIndex(2)}>
+            Usa {label}
+          </button>
+        ) : (
+          <button type="button" onClick={() => setIndex(null)}>
+            Rimuovi colore
+          </button>
+        )}
+      </div>
+    </>
+  )
+}

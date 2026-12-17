@@ -33,11 +33,16 @@ try {
       return route.fulfill({
         json: { username: 'tester', ruolo: 'admin', id: 1 },
       })
-    // Simuliamo le tre relazioni del modulo birra con ID numerici.
-    if (
-      ['styles', 'breweries', 'locations'].includes(key) &&
-      req.method() === 'GET'
-    ) {
+    // Due riferimenti consentono di provare sia una tacca esatta sia un EBC intermedio.
+    if (key === 'styles')
+      return route.fulfill({
+        json: [
+          { id: 7, nome: 'Pilsener tedesca', ebc: 6, srm: 3 },
+          { id: 8, nome: 'Weissbier', ebc: 16, srm: 8 },
+        ],
+      })
+    // Simuliamo le altre relazioni del modulo birra con ID numerici.
+    if (['breweries', 'locations'].includes(key) && req.method() === 'GET') {
       return route.fulfill({ json: [{ id: 7, nome: 'Esempio' }] })
     }
     // Le recensioni precedenti sono vuote per rendere prevedibile il test.
@@ -65,6 +70,9 @@ try {
       assert.equal(body.birrificio_id, 7)
       assert.equal(body.location_id, 7)
       assert.equal(body.stile_id, 7)
+      // Alla POST arriva il colore manuale, senza campi estranei allo schema.
+      assert.equal(body.colore, '4 EBC')
+      assert.ok(!('colore_indice' in body))
       assert.equal(body.codice, '00123456')
       assert.equal(body.prezzo_acquisto, 2.95)
       assert.equal(body.abv, 0)
@@ -106,6 +114,22 @@ try {
       for (const field of ['birrificio_id', 'location_id', 'stile_id']) {
         await p.locator('select[name="' + field + '"]').selectOption('7')
       }
+      // La Pilsener deve impostare la seconda tacca e mostrare il riferimento SRM.
+      const range = p.locator('#colore_indice')
+      const style = p.locator('[name=stile_id]')
+      assert.equal(await range.inputValue(), '1')
+      assert.match(await p.locator('.ebc-reference').innerText(), /SRM 3/)
+      // EBC 16 è più vicino a 18 che a 12.
+      await style.selectOption('8')
+      assert.equal(await p.locator('[name=colore]').inputValue(), '18 EBC')
+      // Cambiare lo stile riposiziona il cursore.
+      await style.selectOption('7')
+      assert.equal(await p.locator('[name=colore]').inputValue(), '6 EBC')
+      // La tastiera modifica solo il colore, compresi entrambi gli estremi.
+      await range.press('End')
+      assert.equal(await p.locator('[name=colore]').inputValue(), '79 EBC')
+      await range.press('Home')
+      assert.equal(await style.inputValue(), '7')
       // Lo zero è una gradazione valida e deve arrivare al backend.
       await p.locator('[name=abv]').fill('0')
       await p.locator('[name=prezzo_acquisto]').fill('2.95')

@@ -8,12 +8,13 @@ import { all, sendPhoto } from '../../services/client'
 import useRequest from '../../hooks/useRequest'
 // La struttura di base comprende nome e pulsante Salva.
 import EntryForm from './EntryForm'
+// Lo stile suggerisce il colore iniziale della birra.
+import StyleColor from './StyleColor'
 
 // Ogni riga collega la rotta GET al campo numerico della POST e alla sua etichetta.
 const relations = [
   ['breweries', 'birrificio_id', 'Birrificio'],
   ['locations', 'location_id', 'Location'],
-  ['styles', 'stile_id', 'Stile'],
 ]
 // La lista limita i file proposti dal browser. Il backend controlla i byte effettivi.
 const formats = 'image/jpeg,image/png,image/webp'
@@ -22,7 +23,10 @@ const formats = 'image/jpeg,image/png,image/webp'
 async function loadOptions() {
   // Promise.all avvia le tre letture in parallelo e mantiene l'ordine iniziale.
   const entries = await Promise.all(
-    relations.map(async ([route]) => [route, await all(route)]),
+    [...relations.map(([route]) => route), 'styles'].map(async (route) => [
+      route,
+      await all(route),
+    ]),
   )
   // Convertiamo le coppie in un oggetto, così options.styles contiene gli stili.
   return Object.fromEntries(entries)
@@ -88,7 +92,7 @@ export default function BeerForm(props) {
         prepare={prepare}
         pending={pending}
       >
-        {/* In caso di nomi uguali, il colore EBC distingue gli stili. */}
+        {/* Birrificio e location sono due selettori indipendenti. */}
         {relations.map(([route, name, label]) => (
           <label key={name}>
             {label}
@@ -97,12 +101,12 @@ export default function BeerForm(props) {
               {options[route]?.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.nome}
-                  {item.ebc != null ? ' · ' + item.ebc + ' EBC' : ''}
                 </option>
               ))}
             </select>
           </label>
         ))}
+        <StyleColor styles={options.styles} />
         {/* step ammette incrementi di un centesimo come nello schema del backend. */}
         <div className="pair">
           <label>
@@ -114,10 +118,6 @@ export default function BeerForm(props) {
             <input placeholder="33 cl" name="formato" />
           </label>
           <label>
-            Colore
-            <input name="colore" />
-          </label>
-          <label>
             Prezzo (€)
             <input
               type="number"
@@ -127,11 +127,11 @@ export default function BeerForm(props) {
               name="prezzo_acquisto"
             />
           </label>
+          <label>
+            Data di acquisto
+            <input type="date" name="data_acquisto" />
+          </label>
         </div>
-        <label>
-          Data di acquisto
-          <input type="date" name="data_acquisto" />
-        </label>
         <label>
           Codice
           <input
