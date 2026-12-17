@@ -46,7 +46,7 @@ export default function Can({ beer, motif }) {
 
   const artStyle = photo?{
     backgroundColor:'#3054D7',
-    background: `linear-gradient(0deg,
+    background: `linear-gradient(90deg,
      rgba(48, 84, 215, 1) 0%,
      rgba(96, 123, 224, 1) 28%,
      rgba(23, 44, 120, 1) 50%,
