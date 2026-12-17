@@ -1,0 +1,32 @@
+/* Il dialog mantiene i controlli accessibili anche su schermi stretti. */
+.scanner {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scanner strong {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.camera-view {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #102a24;
+}
+/* Mostriamo tutto il fotogramma che viene analizzato dal lettore. */
+.camera-view video {
+  display: block;
+  width: 100%;
+  height: min(36dvh, 310px);
+  object-fit: contain;
+}
+/* Una linea orizzontale aiuta a centrare le barre senza modificare i pixel letti. */
+.camera-view::after {
+  content: '';
+  position: absolute;
+  inset: 50% 12% auto;
+  height: 2px;
+  background: var(--yellow);
+  box-shadow: 0 0 5px #0006;
+}

@@ -32,11 +32,11 @@ async function loadOptions() {
   return Object.fromEntries(entries)
 }
 
-export default function BeerForm(props) {
+export default function BeerForm({ initialCode = '', ...props }) {
   // In attesa delle risposte usiamo un oggetto vuoto come valore iniziale.
   const { data: options = {}, pending, error } = useRequest(loadOptions)
   // Lo stesso input accetta sia il testo digitato sia il risultato della scansione.
-  const [code, setCode] = useState('')
+  const [code, setCode] = useState(initialCode)
   // Un ref mantiene il percorso se la POST della birra fallisce dopo l'upload.
   const uploaded = useRef(null)
 

@@ -11,7 +11,8 @@ Apri [App.jsx](../src/App.jsx#L42). Prima di scrivere il JSX disegna su carta le
 ```text
 Catalogo → clic su una birra → detail → login → detail con recensioni
 Catalogo → Accedi            → login  → account → breweries o locations
-Catalogo → Aggiungi birra    → login  → beers   → detail della nuova birra
+Catalogo → Leggi codice → birra trovata → detail
+Catalogo → Leggi codice → codice assente → Aggiungi birra → login → beers
 ```
 
 Con una sessione valida salti il login. Una sola variabile `page` indica la finestra aperta. La stringa vuota chiude tutto. `current` contiene la birra, `destination` la schermata da ripristinare dopo il login. Se azzerassi `current` quando mostri il login, perderesti la birra da commentare.
@@ -33,7 +34,7 @@ Sostituisci gradualmente il dialog provvisorio con quello di `App.jsx`. Trascriv
 4. In App aggiorna `user` e `page` con la destinazione memorizzata. Al ricaricamento verifica il token salvato. Registra e rimuovi il gestore `expired` dentro `useEffect`.
 5. In [Account.jsx](../src/components/account/Account.jsx) genera i pulsanti dall'oggetto `actions`. Il ruolo decide l'etichetta. Il server resta responsabile dei permessi.
 
-**Prova.** Apri «Aggiungi birra» da visitatore. Dopo il login dovrai trovarti direttamente nel modulo. Verifica anche «Esci». La chiave `token` in sessionStorage deve sparire, mentre `savedBeers` in localStorage rimane disponibile.
+**Prova.** Da visitatore scegli «Leggi codice», cerca un codice assente e conferma «Aggiungi birra». Dopo il login dovrai trovarti direttamente nel modulo. Verifica anche «Esci». La chiave `token` in sessionStorage deve sparire, mentre `savedBeers` in localStorage rimane disponibile.
 
 ## Passo 3 · Aggiungi le recensioni
 

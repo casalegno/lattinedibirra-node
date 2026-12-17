@@ -1,5 +1,5 @@
-// Plus apre la creazione, ChevronDown indica che esistono altre schede.
-import { Plus, ChevronDown } from 'lucide-react'
+// ScanBarcode apre la fotocamera, ChevronDown indica che esistono altre schede.
+import { ScanBarcode, ChevronDown } from 'lucide-react'
 // I controlli e la singola scheda sono indipendenti dalla struttura della pagina.
 import Filters from './Filters'
 import BeerCard from './BeerCard'
@@ -11,7 +11,7 @@ export default function Catalog({
   pending,
   error,
   retry,
-  onCreate,
+  onScan,
   onDetail,
 }) {
   // La destrutturazione estrae solo i valori usati da questa vista.
@@ -39,8 +39,9 @@ export default function Catalog({
           {favorites ? 'Le preferite' : 'Catalogo birre'}
           {!pending && !error && <small>{results.length}</small>}
         </h1>
-        <button className="primary" onClick={onCreate}>
-          <Plus /> Aggiungi birra
+        {/* {Cambiato il bottone da aggiungi birra a scannerizza codice} */}
+        <button className="primary" onClick={onScan}>
+          <ScanBarcode /> Leggi codice
         </button>
       </div>
       <Filters

@@ -12,6 +12,8 @@ import Header from './components/layout/Header'
 import Dialog from './components/layout/Dialog'
 // La griglia apre il dettaglio della birra selezionata.
 import Catalog from './components/catalog/Catalog'
+// Il lettore è pubblico come la ricerca per codice.
+import BarcodeScanner from './components/catalog/BarcodeScanner'
 import BeerDetail from './components/catalog/BeerDetail'
 // Questi componenti gestiscono l'accesso e il menu personale.
 import LoginForm from './components/account/LoginForm'
@@ -23,6 +25,7 @@ import LocationForm from './components/forms/LocationForm'
 
 // Una sola tabella fornisce i titoli sia ai pulsanti sia alle finestre.
 const labels = {
+  scan: 'Leggi codice',
   login: 'Accedi',
   account: 'Area personale',
   beers: 'Aggiungi birra',
@@ -73,11 +76,16 @@ export default function App() {
   // L'iniziale maiuscola permette di usare la variabile come tag JSX.
   const Form = forms[page]
 
-  function open(target) {
+  // Il codice resta in App durante il login e si azzera a ogni nuova apertura ordinaria.
+  const [initialCode, setInitialCode] = useState('')
+
+  function open(target, code = '') {
+    // Conserviamo il codice solo quando si accetta di inserire una nuova birra.
+    setInitialCode(target === 'beers' ? code : '')
     // Un errore del modulo precedente non deve apparire sul nuovo.
     setError('')
-    // La scheda della birra è pubblica. Tutte le altre operazioni richiedono l'accesso.
-    if (!user && target !== 'detail') {
+    // La scheda e la scansione sono pubbliche. Tutte le altre operazioni richiedono l'accesso.
+    if (!user && target !== 'detail' && target !== 'scan') {
       // Ricordiamo la destinazione richiesta prima di mostrare le credenziali.
       setDestination(target)
       // Il return interrompe la funzione e mantiene aperta la schermata di login.
@@ -198,7 +206,7 @@ export default function App() {
         pending={pending}
         error={loadError}
         retry={() => setAttempt((n) => n + 1)}
-        onCreate={() => open('beers')}
+        onScan={() => open('scan')}
         onDetail={detail}
       />
       {/* Con una nuova key React riparte da una finestra vuota e azzera lo scorrimento. */}
@@ -211,6 +219,13 @@ export default function App() {
         >
           {page !== 'detail' && <h2>{labels[page]}</h2>}
           {/* Il login dalla scheda deve riportare alla stessa birra. */}
+          {/* Il login è richiesto solo se si conferma la creazione di una birra. */}
+          {page === 'scan' && (
+            <BarcodeScanner
+              onDetail={detail}
+              onCreate={(code) => open('beers', code)}
+            />
+          )}
           {page === 'detail' && (
             <BeerDetail
               beer={current}
@@ -238,7 +253,14 @@ export default function App() {
             <Account user={user} labels={labels} open={open} logout={logout} />
           )}
           {/* Form identifica il modulo scelto fra birra, birrificio e location. */}
-          {Form && <Form busy={busy} run={run} onSaved={saved} />}
+          {Form && (
+            <Form
+              initialCode={initialCode}
+              busy={busy}
+              run={run}
+              onSaved={saved}
+            />
+          )}
           {error && <p role="alert">{error}</p>}
           {message}
         </Dialog>

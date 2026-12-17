@@ -85,7 +85,7 @@ return <>
     onAccount={() => console.info('Accesso')} />
   <Catalog catalog={catalog} beers={beers} pending={pending} error={error}
     retry={() => setAttempt(n => n + 1)}
-    onCreate={() => console.info('Nuova birra')}
+    onScan={() => console.info('Leggi codice')}
     onDetail={beer => console.info(beer.nome)} />
 </>
 ```

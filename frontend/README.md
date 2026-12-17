@@ -40,3 +40,13 @@ La logica separata dalla grafica si trova in `src/hooks/useCatalog.js` (filtri e
 Eseguire `docker compose up -d --build` nella cartella frontend sulla rete esterna reverse-proxy. Impostare nel backend PORT=3000 per allinearsi al suo healthcheck, oppure configurare API_HOST nel frontend in base alla porta interna effettiva.
 
 In Nginx Proxy Manager indirizzare il dominio a lattinedibirra-web sulla porta HTTP 80, con TLS sul dominio. Configurare due custom location /api/ e /foto/ direttamente verso lattinedibirra-api sulla porta HTTP 3000 per conservare un singolo proxy davanti ad Express e il limite di login per IP. Consentire richieste di almeno 11 MiB per i file da 10 MiB. Senza custom location il proxy incluso nel frontend inoltra comunque queste richieste, ma il backend può applicare il limite di login all'intero proxy. Il Compose non pubblica porte.
+
+## Leggi codice
+
+Nel catalogo scegli **Leggi codice** e consenti l'accesso alla fotocamera. Il browser richiede HTTPS o localhost. Da telefono un indirizzo HTTP della rete locale può impedire l'accesso alla fotocamera. In alternativa digita il codice a mano.
+
+[BarcodeScanner.jsx](src/components/catalog/BarcodeScanner.jsx) avvia la fotocamera posteriore se disponibile. [barcode.js](src/services/barcode.js) decodifica i fotogrammi localmente con ZXing. Solo il codice viene inviato alla ricerca pubblica, indipendentemente da filtri e preferite.
+
+Se il server trova la birra si apre la scheda. Se il codice manca puoi confermare l'inserimento e accedere, se necessario. Il codice resta modificabile nel modulo. Per registrare una birra senza codice usa il menu personale.
+
+Esegui `node scanner.test.mjs` con Chrome installato per simulare il flusso video e le API. Il test avvia autonomamente un server temporaneo.

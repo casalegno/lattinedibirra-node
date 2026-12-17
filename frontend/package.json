@@ -17,7 +17,8 @@
     "@fontsource/barlow-condensed": "^5.3.1",
     "lucide-react": "^1.93.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zxing-wasm": "^2.2.4"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.2.0",
