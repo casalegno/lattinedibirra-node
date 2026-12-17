@@ -11,7 +11,7 @@ export const session = {
 }
 
 // path è relativo a /api/. Il terzo argomento permette di indicare una richiesta pubblica.
-export async function api(path, data, authenticated = true) {
+export async function api(path, data, authenticated = true, method) {
   // Costruiamo le intestazioni per questa singola richiesta.
   const headers = {}
   // Il prefisso Bearer permette al backend di riconoscere il token JWT.
@@ -24,8 +24,8 @@ export async function api(path, data, authenticated = true) {
   // await sospende questa funzione fino alla risposta, lasciando attiva la pagina.
   const response = await fetch('/api/' + path, {
     headers,
-    // Le letture usano GET, gli inserimenti e il login usano POST.
-    method: data ? 'POST' : 'GET',
+    // Il chiamante può scegliere PATCH; senza override, GET e POST restano i valori predefiniti.
+    method: method || (data ? 'POST' : 'GET'),
     // Con undefined, JSON.stringify restituisce undefined e la GET resta senza corpo.
     body: file ? data : JSON.stringify(data),
   })

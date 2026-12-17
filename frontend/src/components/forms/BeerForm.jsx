@@ -32,11 +32,15 @@ async function loadOptions() {
   return Object.fromEntries(entries)
 }
 
-export default function BeerForm({ initialCode = '', ...props }) {
+export default function BeerForm({
+  initialCode = '',
+  record = null,
+  ...props
+}) {
   // In attesa delle risposte usiamo un oggetto vuoto come valore iniziale.
   const { data: options = {}, pending, error } = useRequest(loadOptions)
   // Lo stesso input accetta sia il testo digitato sia il risultato della scansione.
-  const [code, setCode] = useState(initialCode)
+  const [code, setCode] = useState(record?.codice ?? initialCode)
   // Un ref mantiene il percorso se la POST della birra fallisce dopo l'upload.
   const uploaded = useRef(null)
 
@@ -91,12 +95,13 @@ export default function BeerForm({ initialCode = '', ...props }) {
         resource="beers"
         prepare={prepare}
         pending={pending}
+        record={record}
       >
         {/* Birrificio e location sono due selettori indipendenti. */}
         {relations.map(([route, name, label]) => (
           <label key={name}>
             {label}
-            <select name={name}>
+            <select name={name} defaultValue={record?.[name] ?? ''}>
               <option value="">Seleziona</option>
               {options[route]?.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -106,16 +111,31 @@ export default function BeerForm({ initialCode = '', ...props }) {
             </select>
           </label>
         ))}
-        <StyleColor styles={options.styles} />
+        <StyleColor
+          styles={options.styles}
+          initialStyleId={record?.stile_id ?? record?.stile?.id ?? ''}
+          initialColor={record?.colore ?? ''}
+        />
         {/* step ammette incrementi di un centesimo come nello schema del backend. */}
         <div className="pair">
           <label>
             Gradazione (%)
-            <input type="number" step=".01" min="0" max="100" name="abv" />
+            <input
+              type="number"
+              step=".01"
+              min="0"
+              max="100"
+              name="abv"
+              defaultValue={record?.abv ?? ''}
+            />
           </label>
           <label>
             Formato
-            <input placeholder="33 cl" name="formato" />
+            <input
+              placeholder="33 cl"
+              name="formato"
+              defaultValue={record?.formato ?? ''}
+            />
           </label>
           <label>
             Prezzo (€)
@@ -125,11 +145,16 @@ export default function BeerForm({ initialCode = '', ...props }) {
               step=".01"
               max="99999999.99"
               name="prezzo_acquisto"
+              defaultValue={record?.prezzo_acquisto ?? ''}
             />
           </label>
           <label>
             Data di acquisto
-            <input type="date" name="data_acquisto" />
+            <input
+              type="date"
+              name="data_acquisto"
+              defaultValue={record?.data_acquisto?.slice(0, 10) ?? ''}
+            />
           </label>
         </div>
         <label>
@@ -168,7 +193,11 @@ export default function BeerForm({ initialCode = '', ...props }) {
         </label>
         <label>
           Descrizione
-          <textarea maxLength={10000} name="descrizione" />
+          <textarea
+            maxLength={10000}
+            name="descrizione"
+            defaultValue={record?.descrizione ?? ''}
+          />
         </label>
       </EntryForm>
       {pending && <p>Caricamento…</p>}

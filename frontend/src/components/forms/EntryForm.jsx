@@ -11,6 +11,7 @@ export default function EntryForm({
   children,
   prepare,
   pending,
+  record = null,
 }) {
   function submit(event) {
     // Gestiamo l'invio con fetch conservando la pagina corrente.
@@ -30,15 +31,24 @@ export default function EntryForm({
       if (!data.nome) throw new Error('Inserisci un nome.')
       // Solo il modulo della birra deve convertire numeri e caricare una foto.
       if (prepare) await prepare(data, form)
-      // Usiamo il record restituito dal server, che comprende anche l'ID assegnato.
-      onSaved(await api(resource, data))
+      // La modifica usa l'ID del record e PATCH; la creazione usa la risorsa e POST.
+      const path = record ? resource + '/' + record.id : resource
+      const method = record ? 'PATCH' : 'POST'
+      // Usiamo il record restituito dal server, aggiornato oppure appena creato.
+      onSaved(await api(path, data, true, method))
     })
   }
   // Impediamo il doppio invio e aspettiamo eventuali opzioni in caricamento.
   return (
     <form onSubmit={submit}>
       <label>
-        Nome *<input name="nome" required maxLength={250} />
+        Nome *
+        <input
+          name="nome"
+          required
+          maxLength={250}
+          defaultValue={record?.nome || ''}
+        />
       </label>
       {children}
       <button className="primary" disabled={busy || pending}>

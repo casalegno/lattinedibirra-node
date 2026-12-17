@@ -29,12 +29,14 @@ const labels = {
   login: 'Accedi',
   account: 'Area personale',
   beers: 'Aggiungi birra',
+  'beer-edit': 'Modifica birra',
   breweries: 'Aggiungi birrificio',
   locations: 'Aggiungi location',
 }
 // Questa mappa permette di scegliere il componente in base al nome della risorsa.
 const forms = {
   beers: BeerForm,
+  'beer-edit': BeerForm,
   breweries: BreweryForm,
   locations: LocationForm,
 }
@@ -169,9 +171,12 @@ export default function App() {
 
   function saved(row) {
     // Dopo la creazione di una birra apriamo il dettaglio con i dati confermati.
-    if (page === 'beers') {
+    if (page === 'beers' || page === 'beer-edit') {
       // Lo spread crea una nuova lista con il record più recente per primo.
-      setAdded((previous) => [row, ...previous])
+      setAdded((previous) => [
+        row,
+        ...previous.filter((item) => item.id !== row.id),
+      ])
       // Rimuoviamo eventuali filtri che nasconderebbero la nuova birra.
       catalog.switchTab(false, 'recent')
       // Mostriamo la nuova scheda senza ricaricare il catalogo.
@@ -214,8 +219,10 @@ export default function App() {
         <Dialog
           key={page}
           busy={busy}
+          editable={page === 'detail' && Boolean(user)}
           title={labels[page] || current?.nome}
           onClose={() => setPage('')}
+          onEdit={() => open('beer-edit')}
         >
           {page !== 'detail' && <h2>{labels[page]}</h2>}
           {/* Il login dalla scheda deve riportare alla stessa birra. */}
@@ -256,6 +263,7 @@ export default function App() {
           {Form && (
             <Form
               initialCode={initialCode}
+              record={page === 'beer-edit' ? current : null}
               busy={busy}
               run={run}
               onSaved={saved}

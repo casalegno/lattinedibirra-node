@@ -1,10 +1,39 @@
 // useRef permette di chiamare i metodi nativi dell'elemento dialog.
 import { useRef, useEffect } from 'react'
 // X rappresenta il pulsante di chiusura.
-import { X } from 'lucide-react'
+// squarePen rappresenta il pulsante di modifica.
+import { X, SquarePen} from 'lucide-react'
 
-// children contiene la schermata inserita dal genitore tra <Dialog> e </Dialog>.
-export default function Dialog({ children, busy, onClose, title }) {
+/**
+ * Mostra una finestra modale nativa con il contenuto passato dal componente
+ * genitore. Il componente viene chiamato da `App.jsx` tramite `<Dialog>` ogni
+ * volta che `page` contiene una schermata da mostrare.
+ *
+ * `@param` descrive ogni proprietà ricevuta; `@returns` indica il valore
+ * restituito dal componente React.
+ *
+ * @component
+ * @param {object} props - Proprietà ricevute dal componente genitore.
+ * @param {import('react').ReactNode} props.children - Schermata inserita tra
+ * `<Dialog>` e `</Dialog>`.
+ * @param {boolean} props.busy - Impedisce la chiusura durante un'operazione.
+ * @param {boolean} props.editable - Mostra il pulsante solo nella scheda
+ * dettaglio aperta da un utente autenticato.
+ * @param {() => void} props.onEdit - Apre la maschera di modifica della birra.
+ * @param {() => void} props.onClose - Funzione chiamata quando si chiede la
+ * chiusura; in `App.jsx` aggiorna `page` a una stringa vuota.
+ * @param {string} props.title - Titolo usato come etichetta accessibile.
+ * @returns {import('react').ReactElement} L'elemento `<dialog>` renderizzato.
+ * @see {@link ../../App.jsx|App.jsx}, il componente chiamante.
+ */
+export default function Dialog({
+  children,
+  busy,
+  editable,
+  onClose,
+  onEdit,
+  title,
+}) {
   // Prima del montaggio il riferimento non contiene ancora un elemento HTML.
   const dialog = useRef(null)
   // Dopo il montaggio il browser può gestire lo sfondo e il focus della modale.
@@ -23,6 +52,19 @@ export default function Dialog({ children, busy, onClose, title }) {
     // L'azione effettiva di chiusura è definita da App.
     if (!busy) onClose()
   }
+
+  /**
+   * Chiude la scheda corrente e apre la maschera di modifica della birra.
+   *
+   * @param {React.MouseEvent<HTMLButtonElement>} event - Click sul pulsante.
+   * @returns {void}
+   */
+  function edit(event) {
+    // Evitiamo il comportamento predefinito del pulsante dentro il dialog.
+    event.preventDefault()
+    // App sostituisce la scheda dettaglio con la maschera di modifica.
+    if (!busy) onEdit()
+  }
   // Solo un clic sullo sfondo ha target uguale al dialog stesso.
   return (
     <dialog
@@ -39,9 +81,19 @@ export default function Dialog({ children, busy, onClose, title }) {
           aria-label="Chiudi"
           disabled={busy}
           onClick={dismiss}
-        >
+        > 
           <X />
         </button>
+        {editable && (
+          <button
+            className="edit"
+            aria-label="Modifica"
+            disabled={busy}
+            onClick={edit}
+          >
+            <SquarePen />
+          </button>
+        )}
         {children}
       </div>
     </dialog>

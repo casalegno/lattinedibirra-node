@@ -35,11 +35,22 @@ function nearest(ebc) {
 }
 
 // BeerForm passa gli stili già caricati da GET /api/styles.
-export default function StyleColor({ styles = [] }) {
+export default function StyleColor({
+  styles = [],
+  initialStyleId = '',
+  initialColor = '',
+}) {
   // Il valore del menu HTML è una stringa, anche per gli ID numerici.
-  const [styleId, setStyleId] = useState('')
+  const [styleId, setStyleId] = useState(
+    initialStyleId == null ? '' : String(initialStyleId),
+  )
   // null indica che il colore facoltativo non è stato ancora specificato.
-  const [index, setIndex] = useState(null)
+  const [index, setIndex] = useState(() => {
+    const found = colors.findIndex(
+      (color) => initialColor === color.ebc + ' EBC',
+    )
+    return found < 0 ? null : found
+  })
   // Usiamo l'ID perché più stili possono avere lo stesso nome.
   const style = styles.find((item) => String(item.id) === styleId)
   // In assenza di scelta il cursore parte dalla terza tacca, come nell'esempio.

@@ -283,6 +283,15 @@ article:hover {
   border-radius: 50%;
   background: #fffffff0;
 }
+.edit {
+  position: absolute;
+  right: 52px;
+  top: 14px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fffffff0;
+}
 .heart[aria-pressed='true'] {
   color: #bf4935;
 }
@@ -356,7 +365,7 @@ dialog::backdrop {
   letter-spacing: -1px;
   margin: 5px 25px 18px 0;
 }
-.close {
+.close,.edit {
   z-index: 2;
   background: #f6f7f2;
 }
