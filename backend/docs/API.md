@@ -124,3 +124,9 @@ La risposta 200 contiene un solo risultato, il primo riconosciuto. Due possibili
 Mantenere codice come stringa per preservare gli zeri iniziali. Per cercare una birra usare una seconda richiesta, per esempio `GET /api/beers?codice=4006381333931`. Per testi QR usare URLSearchParams per codificare i caratteri speciali. Il campo codice delle birre ammette al massimo 250 caratteri, anche quando il QR contiene un testo più lungo.
 
 Il server legge la foto in memoria senza archiviarla, aprire link o modificare il database. Risponde con 400 per campo errato o mancante, 401 senza token valido, 413 oltre il limite di peso, 415 per formato non supportato e 422 per foto illeggibile, oltre 40 megapixel o senza codice riconoscibile. Inquadrare un solo codice intero, con margini visibili e senza riflessi.
+
+### Inserimento di una birra con nuovo birrificio o location
+
+Nel frontend, i pulsanti `+` del dialog `dialog-beers` aprono rispettivamente `dialog-breweries` e `dialog-locations`. La finestra della birra resta montata con i campi e il file selezionato. Chiudendo la finestra secondaria si torna alla birra.
+
+Il salvataggio secondario esegue subito `POST /api/breweries` o `POST /api/locations`. Il menu seleziona l’ID restituito, che verrà inviato come `birrificio_id` o `location_id` con `POST /api/beers`. Se si annulla la birra, le voci già salvate restano disponibili nel catalogo.

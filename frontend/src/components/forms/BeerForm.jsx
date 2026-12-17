@@ -1,7 +1,7 @@
 // useRef conserva il percorso della foto, useState aggiorna il codice mostrato.
 import { useRef, useState } from 'react'
 // Le icone distinguono la scansione dalla foto destinata alla scheda.
-import { ScanBarcode, Camera } from 'lucide-react'
+import { ScanBarcode, Camera, Plus } from 'lucide-react'
 // all carica le opzioni dei menu, sendPhoto invia il file multipart.
 import { all, sendPhoto } from '../../services/client'
 // L'hook ignora i risultati se il modulo è già stato chiuso.
@@ -38,6 +38,8 @@ export default function BeerForm({
   initialCode = '',
   record = null,
   limited = false,
+  created = {},
+  onAdd,
   ...props
 }) {
   // In attesa delle risposte usiamo un oggetto vuoto come valore iniziale.
@@ -113,19 +115,47 @@ export default function BeerForm({
         {!limited && (
           <>
             {/* Birrificio e location sono due selettori indipendenti. */}
-            {relations.map(([route, name, label]) => (
-              <label key={name}>
-                {label}
-                <select name={name} defaultValue={record?.[name] ?? ''}>
-                  <option value="">Seleziona</option>
-                  {options[route]?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.nome}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
+            {relations.map(([route, name, label]) => {
+              // Mettiamo in cima le opzioni aggiunte durante questa registrazione.
+              const additions = created[route] ?? []
+              // L'ID cambia solo dopo un salvataggio riuscito in questo menu.
+              const latest = additions[0]?.id
+              return (
+                <div key={name} className="beer-relation">
+                  <label htmlFor={name}>{label}</label>
+                  <div className="relation-row">
+                    {/* La key ricrea solo il select interessato per applicare il nuovo defaultValue. */}
+                    <select
+                      key={latest}
+                      id={name}
+                      name={name}
+                      defaultValue={latest ?? record?.[name] ?? ''}
+                    >
+                      <option value="">Seleziona</option>
+                      {[...additions, ...(options[route] ?? [])].map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.nome}
+                        </option>
+                      ))}
+                    </select>
+                    {/* type button impedisce che il + invii il modulo della birra. */}
+                    {onAdd && (
+                      <button
+                        type="button"
+                        className="primary"
+                        aria-label={'Aggiungi ' + label.toLowerCase()}
+                        aria-controls={'dialog-' + route}
+                        aria-haspopup="dialog"
+                        disabled={pending || props.busy}
+                        onClick={() => onAdd(route)}
+                      >
+                        <Plus aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
             <StyleColor
               styles={options.styles}
               initialStyleId={record?.stile_id ?? record?.stile?.id ?? ''}

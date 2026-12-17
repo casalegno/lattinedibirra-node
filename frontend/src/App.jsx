@@ -79,11 +79,26 @@ export default function App() {
   const catalog = useCatalog(beers, notify)
   // L'iniziale maiuscola permette di usare la variabile come tag JSX.
   const Form = forms[page]
+  // La pagina resta "beers" mentre cambia soltanto la finestra visibile.
+  const [secondary, setSecondary] = useState('')
+  // Conserviamo solo le nuove opzioni salvate sul server. I campi della birra restano nel DOM.
+  const [created, setCreated] = useState({})
+
+  // Una stringa vuota riporta alla birra anche dopo Escape o un clic sullo sfondo.
+  function switchDialog(resource) {
+    // Gli errori riguardano il modulo che li ha generati.
+    setError('')
+    // La risorsa è anche la chiave del modulo da mostrare.
+    setSecondary(resource)
+  }
 
   // Il codice resta in App durante il login e si azzera a ogni nuova apertura ordinaria.
   const [initialCode, setInitialCode] = useState('')
 
   function open(target, code = '') {
+    // Una nuova pagina ricarica i menu dal server e riparte dalla finestra principale.
+    setSecondary('')
+    setCreated({})
     // Conserviamo il codice solo quando si accetta di inserire una nuova birra.
     setInitialCode(target === 'beers' ? code : '')
     // Un errore del modulo precedente non deve apparire sul nuovo.
@@ -110,6 +125,7 @@ export default function App() {
     // Il setter elimina la chiave dal sessionStorage.
     session.token = null
     // La barra di navigazione torna a mostrare Accedi.
+    setSecondary('')
     setUser(null)
     // La rimozione del dialog elimina anche i dati privati dei moduli.
     setPage('')
@@ -223,6 +239,8 @@ export default function App() {
       {page ? (
         <Dialog
           key={page}
+          id={'dialog-' + page}
+          active={!secondary}
           busy={busy}
           editable={
             page === 'detail' &&
@@ -276,6 +294,7 @@ export default function App() {
           {/* Form identifica il modulo scelto fra birra, birrificio e location. */}
           {Form && (
             <Form
+              {...(page === 'beers' && { created, onAdd: switchDialog })}
               initialCode={initialCode}
               record={page === 'beer-edit' ? current : null}
               limited={page === 'beer-edit' && user.ruolo !== 'admin'}
@@ -284,12 +303,49 @@ export default function App() {
               onSaved={saved}
             />
           )}
-          {error && <p role="alert">{error}</p>}
+          {!secondary && error && <p role="alert">{error}</p>}
           {message}
         </Dialog>
       ) : (
         message
       )}
+      {/* Le tre finestre sono sorelle. Chiudendo la prima non nascondiamo le altre. */}
+      {page === 'beers' &&
+        ['breweries', 'locations'].map((resource) => {
+          // Riutilizziamo gli stessi moduli disponibili nell'area personale.
+          const RelatedForm = forms[resource]
+          // Solo una finestra alla volta può ricevere input.
+          const active = secondary === resource
+          return (
+            <Dialog
+              key={resource}
+              id={'dialog-' + resource}
+              active={active}
+              title={labels[resource]}
+              busy={busy}
+              onClose={() => switchDialog('')}
+            >
+              <h2>{labels[resource]}</h2>
+              {/* Smontiamo solo il modulo secondario per svuotarlo dopo salvataggio o annullamento. */}
+              {active && (
+                <RelatedForm
+                  busy={busy}
+                  run={run}
+                  onSaved={(row) => {
+                    // Il primo elemento sarà selezionato al ritorno nella birra.
+                    setCreated((old) => ({
+                      ...old,
+                      [resource]: [row, ...(old[resource] ?? [])],
+                    }))
+                    // La birra è ancora montata e conserva anche la foto scelta.
+                    switchDialog('')
+                  }}
+                />
+              )}
+              {active && error && <p role="alert">{error}</p>}
+            </Dialog>
+          )
+        })}
     </>
   )
 }

@@ -17,6 +17,8 @@ import { X, SquarePen} from 'lucide-react'
  * @param {import('react').ReactNode} props.children - Schermata inserita tra
  * `<Dialog>` e `</Dialog>`.
  * @param {boolean} props.busy - Impedisce la chiusura durante un'operazione.
+ * @param {string} props.id - Identificativo univoco collegato al pulsante di apertura.
+ * @param {boolean} props.active - Se falso chiude la finestra conservando i campi nel DOM.
  * @param {boolean} props.editable - Mostra il pulsante solo nella scheda
  * dettaglio aperta da un utente autenticato.
  * @param {() => void} props.onEdit - Apre la maschera di modifica della birra.
@@ -28,6 +30,8 @@ import { X, SquarePen} from 'lucide-react'
  */
 export default function Dialog({
   children,
+  id,
+  active = true,
   busy,
   editable,
   onClose,
@@ -38,13 +42,15 @@ export default function Dialog({
   const dialog = useRef(null)
   // Dopo il montaggio il browser può gestire lo sfondo e il focus della modale.
   useEffect(() => {
+    // Se la finestra è nascosta non la apriamo. React conserva comunque il suo contenuto.
+    if (!active) return
     // Salviamo il nodo per poterlo chiudere anche durante lo smontaggio.
     const node = dialog.current
     // showModal blocca l'interazione con il catalogo sottostante.
     node.showModal()
-    // Alla rimozione della finestra restituiamo il focus alla pagina.
+    // Prima di cambiare finestra close libera lo sfondo senza distruggere il modulo.
     return () => node.close()
-  }, [])
+  }, [active])
   // Durante un invio impediamo la chiusura per evitare di interrompere il flusso.
   function dismiss(event) {
     // Evitiamo che Escape chiuda la finestra senza aggiornare lo stato React.
@@ -68,6 +74,7 @@ export default function Dialog({
   // Solo un clic sullo sfondo ha target uguale al dialog stesso.
   return (
     <dialog
+      id={id}
       ref={dialog}
       aria-label={title}
       onCancel={dismiss}
