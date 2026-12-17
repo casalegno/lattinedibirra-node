@@ -56,10 +56,12 @@ export default function App() {
   // Le birre appena registrate compaiono subito prima delle righe iniziali.
   const [added, setAdded] = useState([])
   // La lista combinata resta separata dai dati originali ricevuti dalla GET.
+  // Le medie cambiano senza spostare la birra in cima al catalogo.
+  const [ratings, setRatings] = useState({})
   const beers = [
     ...added,
     ...initial.filter((row) => !added.some((item) => item.id === row.id)),
-  ]
+  ].map((row) => (ratings[row.id] ? { ...row, ...ratings[row.id] } : row))
   // Il profilo è null per i visitatori.
   const [user, setUser] = useState(null)
   // Una stringa vuota significa che non è aperta alcuna finestra.
@@ -170,6 +172,9 @@ export default function App() {
   }
 
   function saved(row) {
+    // Il server restituisce la media aggiornata anche dopo una modifica.
+    if (page === 'beer-edit')
+      setRatings((old) => ({ ...old, [row.id]: undefined }))
     // Dopo la creazione di una birra apriamo il dettaglio con i dati confermati.
     if (page === 'beers' || page === 'beer-edit') {
       // Lo spread crea una nuova lista con il record più recente per primo.
@@ -219,7 +224,11 @@ export default function App() {
         <Dialog
           key={page}
           busy={busy}
-          editable={page === 'detail' && Boolean(user)}
+          editable={
+            page === 'detail' &&
+            Boolean(user) &&
+            (user.ruolo === 'admin' || current.created_by === user.id)
+          }
           title={labels[page] || current?.nome}
           onClose={() => setPage('')}
           onEdit={() => open('beer-edit')}
@@ -236,6 +245,11 @@ export default function App() {
           {page === 'detail' && (
             <BeerDetail
               beer={current}
+              onRating={(summary) => {
+                // Aggiorniamo la scheda aperta e la sua copia nel catalogo.
+                setCurrent({ ...current, ...summary })
+                setRatings((old) => ({ ...old, [current.id]: summary }))
+              }}
               user={user}
               busy={busy}
               run={run}
@@ -264,6 +278,7 @@ export default function App() {
             <Form
               initialCode={initialCode}
               record={page === 'beer-edit' ? current : null}
+              limited={page === 'beer-edit' && user.ruolo !== 'admin'}
               busy={busy}
               run={run}
               onSaved={saved}

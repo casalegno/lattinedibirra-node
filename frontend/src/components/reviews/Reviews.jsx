@@ -12,7 +12,7 @@ import StarRating from './StarRating'
 // Il filtro beer_id limita le recensioni alla birra selezionata.
 const loadReviews = (id) => all('reviews?beer_id=' + id)
 
-export default function Reviews({ beerId, user, busy, run, notify }) {
+export default function Reviews({ beerId, user, busy, run, notify, onRating }) {
   // Prima della risposta partiamo da una lista vuota.
   const { pending, error, data = [] } = useRequest(loadReviews, beerId)
   // Le nuove recensioni si aggiungono in cima senza ripetere la GET.
@@ -34,6 +34,12 @@ export default function Reviews({ beerId, user, busy, run, notify }) {
         commento: comment.trim(),
       })
       // Inseriamo il record confermato prima delle pubblicazioni precedenti.
+      // all ha già scaricato ogni pagina. Includiamo anche i voti pubblicati in questa sessione.
+      const votes = [row, ...published, ...data]
+      // La somma parte da zero e ogni recensione contribuisce una sola volta.
+      const total = votes.reduce((sum, review) => sum + review.voto, 0)
+      // Il genitore aggiorna contemporaneamente entrambe le viste.
+      onRating({ voto_medio: total / votes.length, numero_voti: votes.length })
       setPublished((previous) => [row, ...previous])
       // Prepariamo le stelle per un nuovo inserimento.
       setRating(0)
@@ -57,7 +63,9 @@ export default function Reviews({ beerId, user, busy, run, notify }) {
       />
       <button
         className="primary"
-        disabled={busy || pending || !rating || !comment.trim()}
+        disabled={
+          busy || pending || Boolean(error) || !rating || !comment.trim()
+        }
       >
         Pubblica recensione
       </button>

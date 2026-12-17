@@ -4,6 +4,8 @@ import { ArrowUpRight, Heart } from 'lucide-react'
 import { abv, volume } from '../../utils/format'
 // Can sceglie la fotografia o, in mancanza di questa, l'illustrazione.
 import Can from './Can'
+// Catalogo e dettaglio usano la stessa presentazione della media.
+import AverageRating from '../reviews/AverageRating'
 
 // Il genitore passa il record e due funzioni da richiamare al clic.
 export default function BeerCard({ beer, saved, onToggle, onDetail }) {
@@ -23,7 +25,10 @@ export default function BeerCard({ beer, saved, onToggle, onDetail }) {
           </div>
           <h2>{beer.nome}</h2>
           <div className="spec">
-            {specs || 'Vedi scheda'}
+            <span>
+              {specs || 'Vedi scheda'}
+              <AverageRating beer={beer} />
+            </span>
             <ArrowUpRight />
           </div>
         </div>

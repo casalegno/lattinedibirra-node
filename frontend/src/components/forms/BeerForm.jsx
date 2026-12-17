@@ -20,7 +20,9 @@ const relations = [
 const formats = 'image/jpeg,image/png,image/webp'
 
 // Definire la funzione fuori dal componente evita una nuova richiesta a ogni tasto premuto.
-async function loadOptions() {
+async function loadOptions(limited) {
+  // La modifica ridotta non presenta menu e non richiede dati aggiuntivi.
+  if (limited) return {}
   // Promise.all avvia le tre letture in parallelo e mantiene l'ordine iniziale.
   const entries = await Promise.all(
     [...relations.map(([route]) => route), 'styles'].map(async (route) => [
@@ -35,10 +37,15 @@ async function loadOptions() {
 export default function BeerForm({
   initialCode = '',
   record = null,
+  limited = false,
   ...props
 }) {
   // In attesa delle risposte usiamo un oggetto vuoto come valore iniziale.
-  const { data: options = {}, pending, error } = useRequest(loadOptions)
+  const {
+    data: options = {},
+    pending,
+    error,
+  } = useRequest(loadOptions, limited)
   // Lo stesso input accetta sia il testo digitato sia il risultato della scansione.
   const [code, setCode] = useState(record?.codice ?? initialCode)
   // Un ref mantiene il percorso se la POST della birra fallisce dopo l'upload.
@@ -87,6 +94,11 @@ export default function BeerForm({
     }
   }
 
+  // Montiamo i menu solo con le opzioni disponibili, così defaultValue trova gli ID salvati.
+  if (record && pending) return <p>Caricamento…</p>
+  // Senza le opzioni un salvataggio potrebbe cancellare i collegamenti originali.
+  if (record && error) return <p role="alert">{error}</p>
+
   // I campi senza value vengono gestiti direttamente dal browser fino all'invio.
   return (
     <>
@@ -96,47 +108,54 @@ export default function BeerForm({
         prepare={prepare}
         pending={pending}
         record={record}
+        limited={limited}
       >
-        {/* Birrificio e location sono due selettori indipendenti. */}
-        {relations.map(([route, name, label]) => (
-          <label key={name}>
-            {label}
-            <select name={name} defaultValue={record?.[name] ?? ''}>
-              <option value="">Seleziona</option>
-              {options[route]?.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.nome}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-        <StyleColor
-          styles={options.styles}
-          initialStyleId={record?.stile_id ?? record?.stile?.id ?? ''}
-          initialColor={record?.colore ?? ''}
-        />
-        {/* step ammette incrementi di un centesimo come nello schema del backend. */}
+        {!limited && (
+          <>
+            {/* Birrificio e location sono due selettori indipendenti. */}
+            {relations.map(([route, name, label]) => (
+              <label key={name}>
+                {label}
+                <select name={name} defaultValue={record?.[name] ?? ''}>
+                  <option value="">Seleziona</option>
+                  {options[route]?.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <StyleColor
+              styles={options.styles}
+              initialStyleId={record?.stile_id ?? record?.stile?.id ?? ''}
+              initialColor={record?.colore ?? ''}
+            />
+            {/* step ammette incrementi di un centesimo come nello schema del backend. */}
+            <div className="pair">
+              <label>
+                Gradazione (%)
+                <input
+                  type="number"
+                  step=".01"
+                  min="0"
+                  max="100"
+                  name="abv"
+                  defaultValue={record?.abv ?? ''}
+                />
+              </label>
+              <label>
+                Formato
+                <input
+                  placeholder="33 cl"
+                  name="formato"
+                  defaultValue={record?.formato ?? ''}
+                />
+              </label>
+            </div>
+          </>
+        )}
         <div className="pair">
-          <label>
-            Gradazione (%)
-            <input
-              type="number"
-              step=".01"
-              min="0"
-              max="100"
-              name="abv"
-              defaultValue={record?.abv ?? ''}
-            />
-          </label>
-          <label>
-            Formato
-            <input
-              placeholder="33 cl"
-              name="formato"
-              defaultValue={record?.formato ?? ''}
-            />
-          </label>
           <label>
             Prezzo (€)
             <input
@@ -157,25 +176,29 @@ export default function BeerForm({
             />
           </label>
         </div>
-        <label>
-          Codice
-          <input
-            name="codice"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-            maxLength={250}
-          />
-        </label>
-        <label className="pick">
-          <ScanBarcode />
-          Leggi codice da una foto
-          <input
-            type="file"
-            accept={formats}
-            disabled={props.busy}
-            onChange={scan}
-          />
-        </label>
+        {!limited && (
+          <>
+            <label>
+              Codice
+              <input
+                name="codice"
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                maxLength={250}
+              />
+            </label>
+            <label className="pick">
+              <ScanBarcode />
+              Leggi codice da una foto
+              <input
+                type="file"
+                accept={formats}
+                disabled={props.busy}
+                onChange={scan}
+              />
+            </label>
+          </>
+        )}
         {/* Se cambia il file, invalidiamo il percorso precedente anche quando il nome coincide. */}
         <label>
           <span>
@@ -191,14 +214,16 @@ export default function BeerForm({
             }}
           />
         </label>
-        <label>
-          Descrizione
-          <textarea
-            maxLength={10000}
-            name="descrizione"
-            defaultValue={record?.descrizione ?? ''}
-          />
-        </label>
+        {!limited && (
+          <label>
+            Descrizione
+            <textarea
+              maxLength={10000}
+              name="descrizione"
+              defaultValue={record?.descrizione ?? ''}
+            />
+          </label>
+        )}
       </EntryForm>
       {pending && <p>Caricamento…</p>}
       {error && <p role="alert">{error}</p>}

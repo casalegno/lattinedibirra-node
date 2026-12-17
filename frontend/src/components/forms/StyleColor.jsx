@@ -49,14 +49,16 @@ export default function StyleColor({
     const found = colors.findIndex(
       (color) => initialColor === color.ebc + ' EBC',
     )
-    return found < 0 ? null : found
+    // -1 conserva un colore storico che non coincide con una tacca della scala.
+    return found < 0 && !initialColor ? null : found
   })
   // Usiamo l'ID perché più stili possono avere lo stesso nome.
   const style = styles.find((item) => String(item.id) === styleId)
   // In assenza di scelta il cursore parte dalla terza tacca, come nell'esempio.
-  const color = colors[index ?? 2]
+  const color = colors[index] ?? colors[2]
   // L'etichetta comunica anche il nome del colore a chi non distingue le tonalità.
-  const label = 'EBC ' + color.ebc + ' — ' + color.name
+  const label =
+    index === -1 ? initialColor : 'EBC ' + color.ebc + ' — ' + color.name
 
   function changeStyle(event) {
     // Leggiamo subito il nuovo ID perché React aggiorna lo stato al prossimo rendering.
@@ -99,7 +101,7 @@ export default function StyleColor({
           min="0"
           max={colors.length - 1}
           step="1"
-          value={index ?? 2}
+          value={index === -1 ? 2 : (index ?? 2)}
           aria-valuetext={label}
           style={{ '--gradient': gradient }}
           onChange={(event) => setIndex(event.target.valueAsNumber)}
@@ -114,7 +116,13 @@ export default function StyleColor({
         <input
           type="hidden"
           name="colore"
-          value={index == null ? '' : color.ebc + ' EBC'}
+          value={
+            index === -1
+              ? initialColor
+              : index == null
+                ? ''
+                : color.ebc + ' EBC'
+          }
         />
         {style?.ebc != null && (
           <p className="ebc-reference">

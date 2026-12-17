@@ -1,5 +1,7 @@
 // La scheda condivide l'illustrazione con la griglia del catalogo.
 import Can from './Can'
+// Catalogo e dettaglio usano la stessa presentazione della media.
+import AverageRating from '../reviews/AverageRating'
 // Le recensioni si montano solo dopo il login.
 import Reviews from '../reviews/Reviews'
 // Le stesse funzioni producono valori coerenti fra elenco e dettaglio.
@@ -44,6 +46,8 @@ export default function BeerDetail({ beer, user, onLogin, ...actions }) {
         )}
       </dl>
       <h3>Recensioni</h3>
+      {/* Anche i visitatori vedono il riepilogo, mentre i commenti richiedono l'accesso. */}
+      <AverageRating beer={beer} />
       {/* Dopo il login App riapre questa stessa birra. */}
       {user ? (
         <Reviews {...actions} beerId={beer.id} user={user} />

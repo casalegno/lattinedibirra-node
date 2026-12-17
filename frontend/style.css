@@ -621,3 +621,19 @@ h3 {
     padding: 0 10px;
   }
 }
+
+/* La media occupa una riga propria anche nelle schede strette del telefono. */
+.average {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0;
+  font-weight: 600;
+  color: #264c40;
+}
+/* La stella riprende il colore dei voti nelle recensioni. */
+.average svg {
+  color: #bf7700;
+  width: 1em;
+  height: 1em;
+}
