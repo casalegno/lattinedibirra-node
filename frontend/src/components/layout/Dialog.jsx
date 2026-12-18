@@ -71,13 +71,18 @@ export default function Dialog({
     // App sostituisce la scheda dettaglio con la maschera di modifica.
     if (!busy) onEdit()
   }
-  // Esc genera onCancel. 
+  // Esc genera un evento cancel sul dialog stesso.
   return (
     <dialog
       id={id}
       ref={dialog}
       aria-label={title}
-      onCancel={dismiss}
+      onCancel={(event) => {
+        console.log(event);
+        // Anche Annulla nel selettore di file genera cancel, ma in quel caso target è l'input.
+        // currentTarget è il dialog. Chiudiamolo solo se l'evento nasce sulla finestra stessa.
+        if (event.target === event.currentTarget) dismiss(event)
+      }}
       // Lasciamo lo sfondo senza gestore per ignorare i clic esterni.
       // onClick={(e) => {
       //   if (e.target === e.currentTarget) dismiss(e)
