@@ -648,10 +648,17 @@ h3 {
   gap: 8px;
   margin-top: 6px;
 }
-.relation-row select {
+.relation-row .relation-select {
   min-width: 0;
   flex: 1;
-  text-overflow: ellipsis;
+}
+/* Allineiamo il controllo al + e neutralizziamo l'altezza degli input ordinari. */
+.relation-select .relation__control {
+  min-height: 48px;
+  border-radius: 11px;
+}
+.relation-select input {
+  height: auto;
 }
 /* Il pulsante mantiene la stessa altezza del menu e un'area tattile quadrata. */
 .relation-row .primary {

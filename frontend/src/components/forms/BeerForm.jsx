@@ -10,6 +10,8 @@ import useRequest from '../../hooks/useRequest'
 import EntryForm from './EntryForm'
 // Lo stile suggerisce il colore iniziale della birra.
 import StyleColor from './StyleColor'
+// React Select permette di cercare una voce digitando parte del nome.
+import Select from 'react-select'
 
 // Ogni riga collega la rotta GET al campo numerico della POST e alla sua etichetta.
 const relations = [
@@ -20,6 +22,16 @@ const relations = [
 const formats = 'image/jpeg,image/png,image/webp'
 
 // Definire la funzione fuori dal componente evita una nuova richiesta a ogni tasto premuto.
+/**
+ * Carica in parallelo i birrifici, le location e gli stili per i menu della birra.
+ *
+ * Chi la chiama? BeerForm passa la funzione a useRequest senza eseguirla.
+ * L'effetto di useRequest invoca loadOptions(limited) al montaggio e quando cambia limited.
+ *
+ * @param {boolean} limited - Se vero, i menu sono nascosti e si evitano le tre richieste.
+ * @returns {Promise<{breweries?: object[], locations?: object[], styles?: object[]}>} Opzioni per risorsa o oggetto vuoto.
+ * @see ../../hooks/useRequest.js
+ */
 async function loadOptions(limited) {
   // La modifica ridotta non presenta menu e non richiede dati aggiuntivi.
   if (limited) return {}
@@ -34,6 +46,26 @@ async function loadOptions(limited) {
   return Object.fromEntries(entries)
 }
 
+/**
+ * Mostra i campi della birra e affida l'invio a EntryForm.
+ *
+ * Chi lo usa? App.jsx sceglie BeerForm tramite forms[page] e lo rende come <Form>
+ * per le pagine "beers" e "beer-edit". React richiama il componente quando cambiano
+ * le proprietà o lo stato. Il pulsante + richiama onAdd senza smontare BeerForm.
+ *
+ * @component
+ * @param {object} props - Proprietà ricevute da App.
+ * @param {string} [props.initialCode] - Codice proposto dopo una scansione dal catalogo.
+ * @param {object|null} [props.record] - Birra da modificare oppure null per la creazione.
+ * @param {boolean} [props.limited] - Limita la modifica a foto, prezzo e data di acquisto.
+ * @param {Record<string, Array<{id: number, nome: string}>>} [props.created] - Nuove opzioni raggruppate per risorsa.
+ * @param {(resource: string) => void} [props.onAdd] - App.switchDialog apre il dialog della risorsa scelta.
+ * @param {boolean} props.busy - App lo attiva durante una richiesta per evitare invii doppi.
+ * @param {(action: () => Promise<void>) => Promise<void>} props.run - Funzione di App che esegue l'operazione e gestisce gli errori.
+ * @param {(row: object) => void} props.onSaved - EntryForm la chiama con il record restituito dal server.
+ * @returns {import('react').ReactElement} Modulo o messaggio di caricamento o errore.
+ * @see ../../App.jsx
+ */
 export default function BeerForm({
   initialCode = '',
   record = null,
@@ -53,6 +85,15 @@ export default function BeerForm({
   // Un ref mantiene il percorso se la POST della birra fallisce dopo l'upload.
   const uploaded = useRef(null)
 
+  /**
+   * Legge un codice da una foto e aggiorna il campo codice della birra.
+   *
+   * Chi la chiama? React esegue scan tramite onChange del selettore di file
+   * "Leggi codice da una foto". Il campo foto della birra ha un gestore separato.
+   *
+   * @param {import('react').ChangeEvent<HTMLInputElement>} event - Evento che contiene il file scelto.
+   * @returns {void} La richiesta asincrona viene affidata a props.run.
+   */
   function scan(event) {
     // files è una lista. Qui interessa soltanto il primo elemento.
     const file = event.target.files[0]
@@ -72,6 +113,17 @@ export default function BeerForm({
     })
   }
 
+  /**
+   * Converte i campi numerici e aggiunge foto_path dopo l'eventuale caricamento.
+   *
+   * Chi la chiama? BeerForm passa prepare a EntryForm come proprietà. Dentro submit,
+   * la funzione asincrona eseguita da run attende prepare(data, form) prima di inviare il JSON.
+   *
+   * @param {Record<string, string|number>} data - Oggetto aggiornato direttamente, senza crearne una copia.
+   * @param {FormData} form - Campi originali da cui leggere il file scelto.
+   * @returns {Promise<void>} Si risolve quando i dati sono pronti per POST o PATCH.
+   * @see ./EntryForm.jsx
+   */
   async function prepare(data, form) {
     // FormData restituisce testo. Prisma si aspetta numeri per gli ID, il prezzo e il grado.
     for (const field of [
@@ -116,28 +168,38 @@ export default function BeerForm({
           <>
             {/* Birrificio e location sono due selettori indipendenti. */}
             {relations.map(([route, name, label]) => {
-              // Mettiamo in cima le opzioni aggiunte durante questa registrazione.
+              // Le nuove voci e quelle già presenti hanno entrambe i campi id e nome.
               const additions = created[route] ?? []
-              // L'ID cambia solo dopo un salvataggio riuscito in questo menu.
-              const latest = additions[0]?.id
+              // Ordiniamo una copia, così i dati ricevuti dal server rimangono invariati.
+              const choices = [...additions, ...(options[route] ?? [])].sort(
+                (a, b) => a.nome.localeCompare(b.nome, 'it'),
+              )
+              // In modifica partiamo dal valore salvato. Dopo il + scegliamo la nuova voce.
+              const selectedId = additions[0]?.id ?? record?.[name]
+              // React Select richiede l'intero oggetto come valore iniziale.
+              const initial = choices.find((item) => item.id === selectedId) ?? null
               return (
                 <div key={name} className="beer-relation">
                   <label htmlFor={name}>{label}</label>
                   <div className="relation-row">
                     {/* La key ricrea solo il select interessato per applicare il nuovo defaultValue. */}
-                    <select
-                      key={latest}
-                      id={name}
+                    <Select
+                      key={selectedId ?? 'empty'}
+                      className="relation-select"
+                      classNamePrefix="relation"
+                      inputId={name}
                       name={name}
-                      defaultValue={latest ?? record?.[name] ?? ''}
-                    >
-                      <option value="">Seleziona</option>
-                      {[...additions, ...(options[route] ?? [])].map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.nome}
-                        </option>
-                      ))}
-                    </select>
+                      options={choices}
+                      defaultValue={initial}
+                      // La ricerca usa il nome visibile, mentre FormData riceve soltanto l'ID.
+                      getOptionLabel={(item) => item.nome}
+                      getOptionValue={(item) => String(item.id)}
+                      isClearable
+                      isLoading={pending}
+                      placeholder="Seleziona…"
+                      loadingMessage={() => 'Caricamento…'}
+                      noOptionsMessage={() => 'Nessun risultato'}
+                    />
                     {/* type button impedisce che il + invii il modulo della birra. */}
                     {onAdd && (
                       <button

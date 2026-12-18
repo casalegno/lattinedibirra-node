@@ -24,6 +24,15 @@ const gradient =
   'linear-gradient(to right, ' + colors.map((c) => c.hex).join(', ') + ')'
 
 // Restituiamo la posizione più vicina all'EBC dello stile, anche fuori scala.
+/**
+ * Cerca la tacca della scala più vicina al valore EBC richiesto.
+ *
+ * Chi la chiama? changeStyle la esegue quando lo stile scelto ha un EBC.
+ * Per esempio, per 7 EBC restituisce 1, l'indice della tacca da 6 EBC.
+ *
+ * @param {number} ebc - Colore di riferimento dello stile.
+ * @returns {number} Indice a partire da zero. A parità di distanza prevale la tinta più chiara.
+ */
 function nearest(ebc) {
   // reduce confronta ogni distanza con la migliore trovata finora.
   return colors.reduce((best, color, index) => {
@@ -35,6 +44,20 @@ function nearest(ebc) {
 }
 
 // BeerForm passa gli stili già caricati da GET /api/styles.
+/**
+ * Collega la scelta dello stile al cursore del colore.
+ *
+ * Chi lo usa? BeerForm rende <StyleColor> durante la creazione e la modifica
+ * completa. EntryForm legge stile_id e colore tramite FormData al salvataggio.
+ *
+ * @component
+ * @param {object} props - Dati forniti da BeerForm.
+ * @param {Array<{id: number, nome: string, ebc: number|null, srm: number|null}>} [props.styles] - Stili disponibili.
+ * @param {number|string} [props.initialStyleId] - ID salvato o stringa vuota.
+ * @param {string} [props.initialColor] - Colore salvato, ad esempio "6 EBC".
+ * @returns {import('react').ReactElement} Menu dello stile, cursore e campo nascosto del colore.
+ * @see ./BeerForm.jsx
+ */
 export default function StyleColor({
   styles = [],
   initialStyleId = '',
@@ -60,6 +83,15 @@ export default function StyleColor({
   const label =
     index === -1 ? initialColor : 'EBC ' + color.ebc + ' — ' + color.name
 
+  /**
+   * Aggiorna lo stile e suggerisce un colore quando è disponibile un valore EBC.
+   *
+   * Chi la chiama? React la esegue tramite onChange del menu stile_id.
+   * Il cursore chiama invece setIndex direttamente, quindi spostarlo lascia invariato lo stile.
+   *
+   * @param {import('react').ChangeEvent<HTMLSelectElement>} event - Il valore selezionato contiene l'ID come stringa.
+   * @returns {void} React aggiorna il menu e il cursore al rendering successivo.
+   */
   function changeStyle(event) {
     // Leggiamo subito il nuovo ID perché React aggiorna lo stato al prossimo rendering.
     const id = event.target.value

@@ -3,6 +3,26 @@ import { api } from '../../services/client'
 
 // I tre moduli di creazione condividono nome, pulsante e gestione del salvataggio.
 // children permette a ciascun modulo di aggiungere soltanto i propri campi.
+/**
+ * Gestisce il modulo HTML comune e decide se creare o aggiornare un record.
+ *
+ * Chi lo usa? BeerForm, BreweryForm e LocationForm rendono <EntryForm>.
+ * Ogni componente sceglie resource e può inserire altri campi tra i tag JSX.
+ * React rende disponibili questi campi nella proprietà children.
+ *
+ * @component
+ * @param {object} props - Configurazione ricevuta dal componente chiamante.
+ * @param {'beers'|'breweries'|'locations'} props.resource - Percorso API senza il prefisso /api/.
+ * @param {boolean} props.busy - App lo attiva durante una richiesta per evitare invii doppi.
+ * @param {(action: () => Promise<void>) => Promise<void>} props.run - Funzione di App che esegue l'operazione e gestisce gli errori.
+ * @param {(row: object) => void} props.onSaved - EntryForm la chiama con il record restituito dal server.
+ * @param {import('react').ReactNode} [props.children] - Campi specifici aggiunti dal chiamante.
+ * @param {(data: Record<string, string|number>, form: FormData) => Promise<void>} [props.prepare] - Preparazione fornita da BeerForm.
+ * @param {boolean} [props.pending] - Blocca il salvataggio mentre si caricano i menu.
+ * @param {object|null} [props.record] - Record originale usato per costruire la PATCH.
+ * @param {boolean} [props.limited] - Nasconde il nome e ne esclude la validazione.
+ * @returns {import('react').ReactElement} Modulo con pulsante Salva.
+ */
 export default function EntryForm({
   resource,
   busy,
@@ -14,6 +34,17 @@ export default function EntryForm({
   record = null,
   limited = false,
 }) {
+  /**
+   * Raccoglie i campi e avvia il salvataggio della risorsa.
+   *
+   * Chi la chiama? React esegue submit attraverso onSubmit del form, anche quando
+   * l'utente invia con Invio. Il gestore passa a run una funzione asincrona che
+   * chiama prepare se presente, poi api e infine onSaved se il server conferma.
+   *
+   * @param {import('react').FormEvent<HTMLFormElement>} event - currentTarget identifica il modulo inviato.
+   * @returns {void} Il gestore avvia run e lascia ad App la gestione degli errori.
+   * @see ../../services/client.js
+   */
   function submit(event) {
     // Gestiamo l'invio con fetch conservando la pagina corrente.
     event.preventDefault()
