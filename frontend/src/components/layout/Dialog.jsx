@@ -71,16 +71,17 @@ export default function Dialog({
     // App sostituisce la scheda dettaglio con la maschera di modifica.
     if (!busy) onEdit()
   }
-  // Solo un clic sullo sfondo ha target uguale al dialog stesso.
+  // Esc genera onCancel. 
   return (
     <dialog
       id={id}
       ref={dialog}
       aria-label={title}
       onCancel={dismiss}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) dismiss(e)
-      }}
+      // Lasciamo lo sfondo senza gestore per ignorare i clic esterni.
+      // onClick={(e) => {
+      //   if (e.target === e.currentTarget) dismiss(e)
+      // }}
     >
       <div className="panel">
         <button

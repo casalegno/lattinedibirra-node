@@ -84,7 +84,7 @@ export default function App() {
   // Conserviamo solo le nuove opzioni salvate sul server. I campi della birra restano nel DOM.
   const [created, setCreated] = useState({})
 
-  // Una stringa vuota riporta alla birra anche dopo Escape o un clic sullo sfondo.
+  // Una stringa vuota riporta alla birra anche dopo Escape o un clic su Chiudi.
   function switchDialog(resource) {
     // Gli errori riguardano il modulo che li ha generati.
     setError('')
