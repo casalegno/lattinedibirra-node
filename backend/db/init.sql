@@ -88,7 +88,16 @@ CREATE TABLE IF NOT EXISTS locations (
 -- La password NON è mai in chiaro: contiene lo hash scrypt prodotto da
 -- app/auth.py (formato "scrypt$n$r$p$salt$hash").
 -- ---------------------------------------------------------------------------
+-- Le richieste restano indipendenti dagli utenti e si possono eliminare separatamente.
+CREATE TABLE IF NOT EXISTS access_requests (
+    id SERIAL PRIMARY KEY,
+    nome TEXT NOT NULL,
+    numero TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS users (
+    numero        TEXT,
     id            SERIAL PRIMARY KEY,
     username      TEXT NOT NULL UNIQUE,          -- nome usato per il login
     password_hash TEXT NOT NULL,                 -- scrypt, mai la password

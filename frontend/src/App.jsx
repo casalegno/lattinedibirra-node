@@ -18,6 +18,11 @@ import BeerDetail from './components/catalog/BeerDetail'
 // Questi componenti gestiscono l'accesso e il menu personale.
 import LoginForm from './components/account/LoginForm'
 import Account from './components/account/Account'
+// Il modulo pubblico raccoglie soltanto nome e telefono.
+import AccessForm from './components/account/AccessForm'
+// Il pannello riservato elenca gli utenti e riutilizza lo stesso modulo per crearli e modificarli.
+import { UserTable } from './components/account/AdminMenu'
+import UserForm from './components/account/UserForm'
 // Ogni risorsa ha il proprio modulo di inserimento.
 import BeerForm from './components/forms/BeerForm'
 import BreweryForm from './components/forms/BreweryForm'
@@ -28,6 +33,11 @@ const labels = {
   scan: 'Leggi codice',
   login: 'Accedi',
   account: 'Area personale',
+  request: 'Richiedi accesso',
+  approve: 'Registra utente',
+  users: 'Gestione utenti',
+  'new-user': 'Aggiungi utente',
+  'edit-user': 'Modifica utente',
   beers: 'Aggiungi birra',
   'beer-edit': 'Modifica birra',
   breweries: 'Aggiungi birrificio',
@@ -66,6 +76,16 @@ export default function App() {
   const [user, setUser] = useState(null)
   // Una stringa vuota significa che non è aperta alcuna finestra.
   const [page, setPage] = useState('')
+  // Una richiesta e un account possono avere lo stesso ID. La pagina distingue i due casi.
+  const [selectedUser, selectUser] = useState(null)
+  // Chiudendo una finestra secondaria si torna al pannello che l'ha aperta.
+  const parentPage = {
+    request: 'login',
+    approve: 'account',
+    users: 'account',
+    'new-user': 'users',
+    'edit-user': 'users',
+  }[page]
   // Memorizziamo dove tornare dopo un login, ad esempio alla recensione.
   const [destination, setDestination] = useState('account')
   // La birra scelta resta disponibile anche quando il login sostituisce la scheda.
@@ -103,8 +123,8 @@ export default function App() {
     setInitialCode(target === 'beers' ? code : '')
     // Un errore del modulo precedente non deve apparire sul nuovo.
     setError('')
-    // La scheda e la scansione sono pubbliche. Tutte le altre operazioni richiedono l'accesso.
-    if (!user && target !== 'detail' && target !== 'scan') {
+    // Scheda, scansione e richiesta di accesso sono disponibili anche ai visitatori.
+    if (!user && !['detail', 'scan', 'request'].includes(target)) {
       // Ricordiamo la destinazione richiesta prima di mostrare le credenziali.
       setDestination(target)
       // Il return interrompe la funzione e mantiene aperta la schermata di login.
@@ -112,6 +132,21 @@ export default function App() {
     }
     // Quando il profilo esiste si può passare direttamente al modulo.
     setPage(target)
+  }
+
+  // AdminMenu e UserTable passano la riga da mostrare nel modulo amministrativo.
+  function manage(target, row) {
+    selectUser(row)
+    open(target)
+  }
+
+  // Dopo il salvataggio ricarichiamo l'elenco di partenza rimontandone il componente.
+  function userSaved(row) {
+    // Se l'amministratore cambia il proprio nome aggiorniamo anche l'intestazione.
+    if (row?.id === user.id) setUser(row)
+    selectUser(null)
+    open(parentPage)
+    notify(row ? 'Utente salvato' : 'Richiesta scartata')
   }
 
   function detail(beer) {
@@ -136,6 +171,7 @@ export default function App() {
   function clearProfile() {
     // Chiudiamo anche l'eventuale modulo secondario.
     setSecondary('')
+    selectUser(null)
     setUser(null)
     // La rimozione del dialog elimina anche i dati privati dei moduli.
     setPage('')
@@ -153,13 +189,14 @@ export default function App() {
     // Registriamo il gestore anche per le richieste successive al ripristino.
     window.addEventListener('expired', expired)
     // false evita un avviso di sessione scaduta ai visitatori senza cookie.
-    if (!user) api('auth/me', undefined, false)
-      .then((profile) => {
-        // Il backend verifica la firma e rilegge il ruolo dal database.
-        if (active) setUser(profile)
-      })
-      // Se la verifica fallisce il catalogo resta consultabile come visitatore.
-      .catch(() => {})
+    if (!user)
+      api('auth/me', undefined, false)
+        .then((profile) => {
+          // Il backend verifica la firma e rilegge il ruolo dal database.
+          if (active) setUser(profile)
+        })
+        // Se la verifica fallisce il catalogo resta consultabile come visitatore.
+        .catch(() => {})
     // React esegue la pulizia prima di ripetere l'effetto con il nuovo profilo.
     return () => {
       active = false
@@ -258,7 +295,12 @@ export default function App() {
             (user.ruolo === 'admin' || current.created_by === user.id)
           }
           title={labels[page] || current?.nome}
-          onClose={() => setPage('')}
+          onClose={() => {
+            // Evitiamo di trattenere i dati della persona selezionata dopo la chiusura.
+            selectUser(null)
+            setError('')
+            setPage(parentPage ?? '')
+          }}
           onEdit={() => open('beer-edit')}
         >
           {page !== 'detail' && <h2>{labels[page]}</h2>}
@@ -292,14 +334,46 @@ export default function App() {
             <LoginForm
               busy={busy}
               run={run}
+              onRequest={() => open('request')}
               onLogin={(profile) => {
                 setUser(profile)
                 setPage(destination)
               }}
             />
           )}
+          {page === 'request' && (
+            <AccessForm
+              busy={busy}
+              run={run}
+              onSent={() => {
+                // Conserviamo la destinazione del login, ad esempio la scheda della birra.
+                setPage('login')
+                notify('Richiesta inviata all’amministratore')
+              }}
+            />
+          )}
+          {user?.ruolo === 'admin' && page === 'users' && (
+            <UserTable manage={manage} />
+          )}
+          {user?.ruolo === 'admin' &&
+            ['approve', 'new-user', 'edit-user'].includes(page) && (
+              <UserForm
+                page={page}
+                row={selectedUser}
+                user={user}
+                busy={busy}
+                run={run}
+                onDone={userSaved}
+              />
+            )}
           {page === 'account' && (
-            <Account user={user} labels={labels} open={open} logout={logout} />
+            <Account
+              manage={manage}
+              user={user}
+              labels={labels}
+              open={open}
+              logout={logout}
+            />
           )}
           {/* Form identifica il modulo scelto fra birra, birrificio e location. */}
           {Form && (

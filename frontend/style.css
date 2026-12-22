@@ -668,3 +668,49 @@ h3 {
   display: grid;
   place-items: center;
 }
+
+/* Le richieste restano distinte dai pulsanti ordinari dell'area personale. */
+.requests {
+  background: #fff3cf;
+  color: #543806;
+  padding: 14px;
+  border-radius: 12px;
+}
+.requests strong {
+  display: block;
+  margin-bottom: 10px;
+}
+.requests button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: left;
+  border-top: 1px solid #e8cf8d;
+  padding: 10px 0;
+}
+/* I recapiti vanno a capo per non allargare la modale sui telefoni. */
+.requests small,
+.user-table small {
+  display: block;
+  font-weight: 400;
+  margin-top: 3px;
+}
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+.user-table td,
+.user-table th {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 4px;
+}
+.user-table td:last-child {
+  text-align: center;
+}
+.user-table button {
+  width: 44px;
+  height: 44px;
+  background: #e5eee7;
+  border-radius: 10px;
+}

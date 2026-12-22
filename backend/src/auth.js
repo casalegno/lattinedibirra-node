@@ -4,21 +4,43 @@ const { z } = require('zod');
 
 // Login e creazione condividono le regole sul nome utente.
 const username = z.string().trim().min(1).max(100);
+// Eliminiamo i separatori comuni mantenendo un eventuale + iniziale e gli zeri.
+const numero = z.string().trim().max(32).transform(value => value.replace(/[\s().-]/g, ''))
+  .pipe(z.string().regex(/^\+?[0-9]{6,15}$/));
+// Una richiesta pubblica non può specificare ruolo, password o ID.
+const accessRequest = z.strictObject({ nome: username, numero });
+// Gli utenti esistenti possono avere un numero nullo.
 const account = z.strictObject({
-  username, password: z.string().min(12).max(256),
+  username, numero: numero.nullish(), password: z.string().min(12).max(256),
   ruolo: z.enum(['utente', 'admin']).optional()
 });
 // Le risposte API espongono solo questi campi, escludendo l'hash della password.
 const publicFields = { id: true, username: true, ruolo: true, created_at: true };
 
-async function createUser(db, input) {
-  const { password, ...user } = account.parse(input);
+// Solo le API amministrative includono il numero di telefono.
+const adminFields = { ...publicFields, numero: true };
+// La modifica permette di inviare solo i campi cambiati.
+const changes = account.partial().refine(fields => Object.keys(fields).length > 0);
+
+// Creazione e modifica calcolano l'hash della password con le stesse regole.
+async function userData(input, schema = account) {
+  // Separiamo la password per evitare di passarla in chiaro a Prisma.
+  const { password, ...user } = schema.parse(input);
+  // Se la password manca durante una modifica conserviamo l'hash corrente.
+  if (password === undefined) return user;
   // Un sale casuale per account produce hash diversi anche a parità di password.
   const salt = crypto.randomBytes(16);
   const hash = await scrypt(password, salt, 64);
   // Il formato scrypt$N$r$p$sale$hash conserva i parametri necessari per verificare la password.
   const password_hash = ['scrypt', 16384, 8, 1, salt.toString('hex'), hash.toString('hex')].join('$');
-  return db.user.create({ data: { ...user, password_hash }, select: publicFields });
+  // L'oggetto restituito contiene solo campi ammessi dal modello.
+  return { ...user, password_hash };
+}
+
+// Il comando della CLI e la rotta di creazione usano lo stesso inserimento.
+async function createUser(db, input) {
+  // Prisma restituisce il profilo senza password_hash.
+  return db.user.create({ data: await userData(input), select: adminFields });
 }
 
 async function verify(password, encoded) {
@@ -35,4 +57,4 @@ async function verify(password, encoded) {
   // Il confronto a tempo costante evita di rivelare quanti byte coincidono.
   return crypto.timingSafeEqual(expected, actual);
 }
-module.exports = { createUser, verify, publicFields, username };
+module.exports = { adminFields, changes, userData, accessRequest, createUser, verify, publicFields, username };

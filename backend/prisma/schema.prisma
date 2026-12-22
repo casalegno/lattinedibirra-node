@@ -36,9 +36,21 @@ model Location {
   @@map("locations")
 }
 
+// Tabella temporanea e indipendente. Nessuna relazione con gli account.
+model AccessRequest {
+  id         Int      @id @default(autoincrement())
+  nome       String
+  numero     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("access_requests")
+}
+
 model User {
   id            Int      @id @default(autoincrement())
   username      String   @unique
+  // Il testo conserva prefisso e zeri. Gli account esistenti possono restare senza recapito.
+  numero        String?
   password_hash String
   ruolo         String   @default("utente")
   created_at    DateTime @default(now()) @db.Timestamptz(6)

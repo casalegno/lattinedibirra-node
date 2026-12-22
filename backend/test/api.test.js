@@ -16,7 +16,7 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
       method, headers: { ...(token && { authorization: 'Bearer ' + token }), 'content-type': 'application/json' },
       body: JSON.stringify(body)
     });
-    const data = await response.json();
+    const data = response.status === 204 ? null : await response.json();
     assert.equal(response.status, status, path + ' ' + JSON.stringify(data));
     return data;
   }
@@ -58,6 +58,42 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   const logout = await fetch(base + 'auth/logout', { method: 'POST', headers });
   assert.equal(logout.status, 204);
   assert.match(logout.headers.get('set-cookie'), /^birre_session=; Path=\/api; Expires=Thu, 01 Jan 1970/);
+  // Un amministratore non può togliersi da solo l'accesso al pannello.
+  await call('users/' + claims.id, { ruolo: 'utente' }, 403, 'PATCH');
+  const adminToken = token;
+  token = null;
+  // La richiesta è pubblica, ma non permette di assegnarsi un ruolo né di leggere i contatti.
+  const request = { nome, numero: '+39 333 000 1111' };
+  await call('access-requests', undefined, 401);
+  await call('access-requests', { ...request, numero: 'abc' }, 400);
+  await call('access-requests', { ...request, ruolo: 'admin' }, 400);
+  assert.deepEqual(await call('access-requests', request), { ok: true });
+  token = adminToken;
+  // La ricerca individua la richiesta appena creata anche su un DB di test non vuoto.
+  const [pending] = await call('access-requests?q=' + nome);
+  assert.equal(pending.numero, '+393330001111');
+  const path = 'access-requests/' + pending.id;
+  const approve = path + '/approve';
+  // Il conflitto con il nome dell'admin deve annullare anche la cancellazione.
+  await call(approve, { ...credentials, numero: pending.numero }, 409);
+  assert.equal((await call(path)).id, pending.id);
+  const approved = { ...credentials, username: nome + 'test', numero: pending.numero };
+  const profileRow = await call(approve, approved);
+  assert.equal(profileRow.numero, pending.numero);
+  assert.equal(profileRow.password_hash, undefined);
+  await call(path, undefined, 404);
+  await call(approve, approved, 404);
+  // Cambiare il recapito senza inviare password conserva le credenziali.
+  const userPath = 'users/' + profileRow.id;
+  const updated = await call(userPath, { numero: '0123456789' }, 200, 'PATCH');
+  assert.equal(updated.numero, '0123456789');
+  assert.equal(updated.password_hash, undefined);
+  await call('auth/login', { username: approved.username, password: approved.password }, 200);
+  // Anche il rifiuto rimuove solo la richiesta.
+  await call('access-requests', request);
+  const [rejected] = await call('access-requests?q=' + nome);
+  await call('access-requests/' + rejected.id, undefined, 204, 'DELETE');
+  await call(userPath);
   const other = { ...credentials, username: nome + 'b' };
   assert.equal((await call('users', other)).password_hash, undefined);
   const birrificio_id = (await call('breweries', { nome })).id;
@@ -69,6 +105,11 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   assert.equal((await call('beers?codice=' + nome))[0].id, id);
   token = (await call('auth/login', other, 200)).token;
   await call('users', undefined, 403);
+  // Un account ordinario non può gestire utenti né leggere o decidere richieste.
+  await call(userPath, { ruolo: 'admin' }, 403, 'PATCH');
+  await call('access-requests', undefined, 403);
+  await call(approve, approved, 403);
+  await call(path, undefined, 403, 'DELETE');
   // Un campo consentito resta protetto dal controllo sull'autore.
   await call('beers/' + id, { prezzo_acquisto: 3 }, 404, 'PATCH');
   // Creiamo una seconda birra senza voti per verificare anche la separazione delle medie.

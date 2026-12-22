@@ -1,6 +1,6 @@
 # API del catalogo
 
-Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricamento multipart (massimo 64 KiB). Tutti i percorsi tranne health, login, logout, `GET /foto/:filename` e `GET /api/beers` richiedono una sessione valida o `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
+Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricamento multipart (massimo 64 KiB). Tutti i percorsi tranne health, login, logout, `POST /api/access-requests`, `GET /foto/:filename` e `GET /api/beers` richiedono una sessione valida o `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. La cancellazione è disponibile solo per le richieste di accesso.
 
 ## Accesso
 
@@ -12,6 +12,29 @@ Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricame
 | POST | /api/auth/logout | Termina la sessione web. Risponde 204 oppure 403 se manca l’intestazione richiesta. |
 
 Per configurazione, intestazioni, durata e implementazione consulta la [guida alla gestione dei cookie di sessione](cookie.md).
+
+## Richieste di accesso e gestione utenti
+
+| Metodo | Percorso | Permessi e risultato |
+| --- | --- | --- |
+| POST | /api/access-requests | Pubblico. Corpo `{"nome":"Anna","numero":"+39 333 1234567"}`. Restituisce 201 con `{"ok":true}`. Limite di 5 richieste al minuto per IP. |
+| GET | /api/access-requests | Admin. Elenco in attesa con id, nome, numero e created_at. Accetta q, limit e offset. |
+| GET | /api/access-requests/:id | Admin. Legge una richiesta. |
+| POST | /api/access-requests/:id/approve | Admin. Crea un utente con i dati confermati ed elimina la richiesta nella stessa transazione. Risponde 201 con l'account. |
+| DELETE | /api/access-requests/:id | Admin. Scarta la richiesta senza creare l'account. Risposta 204 senza corpo. |
+| PATCH | /api/users/:id | Admin. Aggiorna uno o più campi tra username, numero, ruolo e password. Restituisce 200 con il profilo aggiornato. |
+
+Il nome richiesto accetta da 1 a 100 caratteri. Il telefono è una stringa di 6–15 cifre con eventuale + iniziale. Spazi, parentesi, punti e trattini vengono rimossi. Non viene verificata la titolarità. La POST pubblica rifiuta campi aggiuntivi e non abilita l'accesso.
+
+Esempio per approvare una richiesta dopo la verifica manuale del recapito
+
+```json
+{"username":"anna","numero":"+393331234567","ruolo":"utente","password":"sostituire-con-password-unica"}
+```
+
+Il numero è obbligatorio per l'approvazione e facoltativo per la creazione diretta tramite POST /api/users. PATCH accetta numero nullo per cancellare il recapito. Omettere password per mantenere quella in uso. La risposta amministrativa include numero senza hash. Un amministratore non può retrocedere il proprio account. Una richiesta già gestita produce 404 e un nome utente occupato produce 409 lasciando disponibile la richiesta.
+
+[Configurazione su database esistenti](README.md#richieste-di-accesso-su-un-database-esistente) · [Procedura manuale e notifiche future](../../docs/messaggi.md)
 
 ## Catalogo e permessi
 
@@ -26,7 +49,7 @@ Ogni GET di elenco restituisce un array, anche vuoto, ordinato per id decrescent
 | /api/locations | /api/locations/:id | /api/locations | /api/locations/:id | Modifica solo admin |
 | /api/styles | /api/styles/:id | — | — | Lettura degli stili con srm ed ebc |
 | /api/reviews | /api/reviews/:id | /api/reviews | /api/reviews/:id | Modifica per autore o admin |
-| /api/users | /api/users/:id | /api/users | — | Tutte le operazioni solo admin |
+| /api/users | /api/users/:id | /api/users | /api/users/:id | Tutte le operazioni solo admin |
 
 Le risposte di elenco, dettaglio, creazione e modifica delle birre includono `voto_medio` e `numero_voti` in sola lettura. La media aritmetica usa tutte le votazioni della birra da 1 a 5, anche senza commento. In assenza di voti i valori sono rispettivamente `null` e `0`. La lista pubblica non include i testi delle recensioni.
 

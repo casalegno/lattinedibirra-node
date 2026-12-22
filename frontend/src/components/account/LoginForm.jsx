@@ -2,7 +2,7 @@
 import { api } from '../../services/client'
 
 // onLogin riporta il profilo ad App, che conosce la pagina richiesta prima del login.
-export default function LoginForm({ busy, run, onLogin }) {
+export default function LoginForm({ busy, run, onRequest, onLogin }) {
   function submit(event) {
     // Impediamo al browser di ricaricare la pagina quando si preme Invio.
     event.preventDefault()
@@ -45,6 +45,15 @@ export default function LoginForm({ busy, run, onLogin }) {
       </label>
       <button className="primary" disabled={busy}>
         {busy ? 'Attendi…' : 'Accedi'}
+      </button>
+      {/* type button consente di richiedere l'accesso anche con il login vuoto. */}
+      <button
+        type="button"
+        className="control"
+        disabled={busy}
+        onClick={onRequest}
+      >
+        Richiedi accesso
       </button>
     </form>
   )

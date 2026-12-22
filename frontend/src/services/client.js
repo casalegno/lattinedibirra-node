@@ -30,7 +30,10 @@ export async function api(path, data, authenticated = true, method) {
       401: authenticated
         ? 'Sessione scaduta. Accedi di nuovo.'
         : 'Credenziali non valide.',
-      409: 'Nome o codice già presente nel catalogo.',
+      // Durante una registrazione il conflitto riguarda il nome di accesso.
+      409: /^(users|access-requests)(\/|$)/.test(path)
+        ? 'Nome utente già in uso.'
+        : 'Nome o codice già presente nel catalogo.',
       429: 'Troppi tentativi. Riprova tra un minuto.',
     }
     // throw passa il problema al catch del componente che ha avviato l'operazione.

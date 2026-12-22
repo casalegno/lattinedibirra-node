@@ -22,7 +22,7 @@ const photos = require('./photos');
 const { scanPhoto } = require('./scan');
 // Da auth.js importiamo due funzioni, la selezione dei campi pubblici e la regola per lo
 // username.
-const { createUser, verify, publicFields, username } = require('./auth');
+const { adminFields, changes, userData, accessRequest, createUser, verify, publicFields, username } = require('./auth');
 
 // express() crea l'applicazione. Sarà index.js a metterla in ascolto sulla porta 3000.
 const app = express();
@@ -129,6 +129,17 @@ api.post('/auth/login', rateLimit({ windowMs: 60000, limit: 10,
 api.post('/auth/logout', (req, res) => {
   if (req.get('X-Session') !== 'cookie') return res.sendStatus(403);
   res.clearCookie(cookieName, cookieOptions(req)).sendStatus(204);
+});
+
+/**
+ * POST /api/access-requests · Pubblica. Accetta solo nome e numero, senza creare un account.
+ * Conferma con 201 senza mostrare dati personali. Input errato 400, oltre cinque invii
+ * in un minuto dallo stesso IP 429.
+ */
+api.post('/access-requests', rateLimit({ windowMs: 60000, limit: 5,
+  message: { error: 'Troppi tentativi' } }), async (req, res) => {
+  await db.accessRequest.create({ data: accessRequest.parse(req.body) });
+  res.status(201).json({ ok: true });
 });
 
 // Creiamo un router dedicato all'elenco pubblico. In questo punto è ancora vuoto.
@@ -269,9 +280,11 @@ const resources = {
     // La creazione richiede la birra e un voto intero da 1 a 5. Il commento è facoltativo.
     schema: z.strictObject({ beer_id: id, voto: z.int().min(1).max(5), commento: note })
   },
-  // select restituisce solo i campi pubblici. La ricerca usa username e la creazione ha una rotta
+  // select include il telefono solo per gli amministratori. La creazione ha una rotta
   // dedicata.
-  users: { model: db.user, select: publicFields, search: 'username' }
+  users: { model: db.user, select: adminFields, search: 'username' },
+  // Le letture delle richieste ereditano paginazione e ricerca per nome.
+  'access-requests': { model: db.accessRequest }
 };
 
 /**
@@ -290,6 +303,47 @@ function admin(req, res, next) {
 // Il controllo si applica a /users e ai suoi sottopercorsi, compreso /users/:id registrato nel
 // ciclo.
 api.use('/users', admin);
+// La POST pubblica è già stata gestita prima del controllo JWT. Da qui serve il ruolo admin.
+api.use('/access-requests', admin);
+
+/**
+ * POST /api/access-requests/:id/approve · Solo admin. Riceve i dati dell'account confermati
+ * dal modulo. La transazione rimuove la richiesta e crea l'utente insieme. Restituisce 201,
+ * 400 per dati errati, 404 per una richiesta già gestita o 409 per username occupato.
+ */
+api.post('/access-requests/:id/approve', async (req, res) => {
+  const id = param.parse(req.params.id);
+  const data = await userData(req.body);
+  if (!data.numero) return res.status(400).json({ error: 'Il numero di cellulare è obbligatorio.' });
+  const [, user] = await db.$transaction([
+    db.accessRequest.delete({ where: { id } }),
+    db.user.create({ data, select: adminFields })
+  ]);
+  res.status(201).json(user);
+});
+
+/**
+ * DELETE /api/access-requests/:id · Solo admin. Scarta una richiesta senza creare utenti.
+ * Restituisce 204, 400 per ID errato o 404 se è già stata gestita.
+ */
+api.delete('/access-requests/:id', async (req, res) => {
+  await db.accessRequest.delete({ where: { id: param.parse(req.params.id) } });
+  res.sendStatus(204);
+});
+
+/**
+ * PATCH /api/users/:id · Solo admin. Aggiorna username, numero, ruolo o password e restituisce
+ * il profilo con 200. Rifiuta dati errati (400), la propria retrocessione (403), un ID
+ * inesistente (404) o un nome duplicato (409).
+ */
+api.patch('/users/:id', async (req, res) => {
+  const id = param.parse(req.params.id);
+  const data = await userData(req.body, changes);
+  if (id === req.user.id && data.ruolo === 'utente') {
+    return res.status(403).json({ error: 'Non puoi rimuovere il tuo ruolo di amministratore.' });
+  }
+  res.json(await db.user.update({ where: { id }, data, select: adminFields }));
+});
 
 /**
  * POST /api/users · Solo amministratori. createUser valida il corpo, calcola l'hash della
@@ -360,7 +414,7 @@ for (const [name, resource] of Object.entries(resources)) {
    * devono essere tutti soddisfatti.
    *
    * La risposta 200 è un array ordinato per ID decrescente, anche vuoto. Di default prende 25
-   * record e ne salta zero. Solo beers è pubblico. Per users serve il ruolo admin.
+   * record e ne salta zero. Solo beers è pubblico. Per users e access-requests serve il ruolo admin.
    */
 
   listRouter.get(path, async (req, res) => {
@@ -372,7 +426,7 @@ for (const [name, resource] of Object.entries(resources)) {
   /**
    * GET /api/<risorsa>/:id · Dettaglio protetto anche per le birre. In /api/beers/12 il segmento
    * 12 diventa req.params.id. Restituisce un oggetto con 200, oppure 400 per un ID malformato e
-   * 404 se il record manca. Per users serve il ruolo admin.
+   * 404 se il record manca. Per users e access-requests serve il ruolo admin.
    */
   api.get(path + '/:id', async (req, res) => {
     res.json(await withRatings(name, await model.findUniqueOrThrow({ where: { id: param.parse(req.params.id) }, select, include })));

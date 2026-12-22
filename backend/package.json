@@ -16,7 +16,9 @@
     "db:admin": "node src/db.js admin",
     "db:init": "node src/db.js db execute --schema prisma/schema.prisma --file db/init.sql",
     "db:inspect": "node src/db.js db pull --print",
-    "db:studio": "node src/db.js studio"
+    "db:studio": "node src/db.js studio",
+    "db:push": "node src/db.js db push",
+    "db:diff": "node src/db.js migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --script"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

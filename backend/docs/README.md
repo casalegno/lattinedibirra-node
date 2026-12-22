@@ -21,6 +21,26 @@ Il controllo legge al massimo una riga per tabella senza stampare dati. L'ispezi
 
 Solo per inizializzare un database vuoto usare `npm run db:init`. Esegue db/init.sql tramite Prisma, inserisce 14 stili e include ALTER per vecchie versioni, tra cui la rimozione del vincolo univoco sul solo nome dello stile. Su database storici valutare prima le differenze e fare un backup. Evitare db push e reset sui dati reali. Per esplorare i dati localmente usare `npm run db:studio` in ambiente fidato.
 
+## Richieste di accesso su un database esistente
+
+Prisma descrive le tabelle ma la generazione del client non cambia PostgreSQL. Per un database già in uso verifica prima la struttura e il backup. Esegui una volta nel database dell'applicazione le sole istruzioni seguenti prima di attivare la nuova API. Non occorre rieseguire tutto init.sql.
+
+```sql
+BEGIN;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS numero TEXT;
+CREATE TABLE IF NOT EXISTS access_requests (
+    id SERIAL PRIMARY KEY,
+    nome TEXT NOT NULL,
+    numero TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+COMMIT;
+```
+
+I vecchi utenti mantengono il valore NULL finché un amministratore compila il recapito. La tabella delle richieste non ha chiavi esterne. Per un database nuovo le definizioni sono già in [init.sql](../db/init.sql).
+
+In locale esegui `npm run db:generate` dalla cartella backend e riavvia l'API. In Portainer ricostruisci e ridistribuisci API e web. Non sono richieste variabili aggiuntive. Vedi [flusso manuale e proposte per i messaggi](../../docs/messaggi.md).
+
 ## Avvio
 
 ```sh
