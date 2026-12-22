@@ -48,7 +48,7 @@ try {
   // Simuliamo le risposte HTTP, tenendo traccia del codice richiesto.
   let found = true
   let requested
-  await page.route('**/api/**', (route) => {
+  await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
     const query = url.searchParams.get('codice')
     if (query) {
@@ -57,8 +57,12 @@ try {
         json: found ? [{ id: 1, nome: 'Birra letta', codice: query }] : [],
       })
     }
+    // Il browser conserva la sessione simulata solo dopo il login.
     if (url.pathname === '/api/auth/login')
-      return route.fulfill({ json: { token: 'test' } })
+      return route.fulfill({ headers: { 'Set-Cookie': 'birre_session=test; Path=/api; HttpOnly' }, json: { ok: true } })
+    // La prima verifica del profilo avviene anche per i visitatori.
+    if (url.pathname === '/api/auth/me' && !(await route.request().headerValue('cookie'))?.includes('birre_session=test'))
+      return route.fulfill({ status: 401, json: {} })
     if (url.pathname === '/api/auth/me')
       return route.fulfill({
         json: { id: 1, username: 'Test', ruolo: 'utente' },
@@ -72,7 +76,7 @@ try {
   await page.getByRole('heading', { name: 'Birra letta' }).waitFor()
   assert.equal(requested, code)
   assert.equal(await page.evaluate(() => window.track.readyState), 'ended')
-  await page.locator('.close').click()
+  await page.locator('dialog[open] .close').click()
   // Ora lo stesso fotogramma rappresenta un codice assente dal catalogo.
   found = false
   await scan()
@@ -81,7 +85,7 @@ try {
   await page.locator('[type=password]').fill('esempio')
   await page.locator('form .primary').click()
   assert.equal(await page.locator('[name=codice]').inputValue(), code)
-  await page.locator('.close').click()
+  await page.locator('dialog[open] .close').click()
   // Controlliamo anche il percorso manuale senza webcam e senza un nuovo login.
   await page.evaluate(() => (window.denied = true))
   await scan()

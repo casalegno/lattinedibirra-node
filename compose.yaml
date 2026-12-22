@@ -18,6 +18,7 @@ services:
       PGPASSWORD: "${PGPASSWORD:-}"
       DATABASE_URL: "${DATABASE_URL:-}"
       JWT_SECRET: "${JWT_SECRET:?Impostare JWT_SECRET nelle variabili dello stack}"
+      SESSION_DAYS: "${SESSION_DAYS:-10}"
       WIDTH: "${WIDTH:-500}"
       HEIGHT: "${HEIGHT:-500}"
       QUALITY: "${QUALITY:-80}"

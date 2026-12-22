@@ -11,7 +11,7 @@ npm run dev
 
 Aprire http://127.0.0.1:5173. Il proxy di sviluppo usa http://127.0.0.1:4000 per /api e /foto. Per una porta diversa usare ad esempio `API_TARGET=http://127.0.0.1:3000 npm run dev`.
 
-Il catalogo legge l'elenco pubblico a pagine di 100 record. Le schede usano gli stessi dati. Le lattine illustrate sostituiscono le foto mancanti. Le preferite restano nel browser, condivise tra gli account dello stesso profilo. La sessione dura al massimo quanto il token e viene conservata nella scheda.
+Il catalogo legge l'elenco pubblico a pagine di 100 record. Le schede usano gli stessi dati. Le lattine illustrate sostituiscono le foto mancanti. Le preferite restano nel browser, condivise tra gli account dello stesso profilo. La sessione resta attiva alla riapertura del browser tramite un [cookie HttpOnly](docs/05-area-personale.md). La durata predefinita è di 10 giorni dal login.
 
 Accedere con un account esistente. Premere il nome utente per aggiungere birrifici, location e birre. Creare prima le voci che si desidera selezionare nel modulo birra. Si può leggere il codice da una foto e allegare una foto separata per il catalogo. Per commentare aprire la scheda, selezionare le stelle e scrivere il testo. Utenti e amministratori condividono queste funzioni.
 

@@ -49,7 +49,7 @@ Usa [http.js](../../backend/src/http.js) come soluzione commentata e [index.js](
 | 1 | Crea Express, imposta il limite JSON ed esporta app | index.js potrà avviare il server, i test potranno scegliere una porta diversa |
 | 2 | `GET /health` con `SELECT 1` | Isola i problemi di collegamento prima delle query di catalogo |
 | 3 | Monta il router su `/api`, registra il login e collega il router pubblico | Il primo accesso e la lista delle birre devono funzionare senza token |
-| 4 | Controlla il Bearer token e rileggi il profilo | Le rotte successive trovano l'utente corrente in `req.user` |
+| 4 | Controlla il JWT nel cookie o nel Bearer token e rileggi il profilo | Le rotte successive trovano l'utente corrente in `req.user` |
 | 5 | Definisci risorse, schemi Zod, ruoli e ciclo delle rotte | Ogni risorsa riutilizza le operazioni comuni con regole proprie |
 | 6 | Gestisci i percorsi sconosciuti e infine gli errori | Express trova questi gestori dopo aver attraversato le rotte |
 

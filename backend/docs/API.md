@@ -1,14 +1,17 @@
 # API del catalogo
 
-Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricamento multipart (massimo 64 KiB). Tutti i percorsi tranne health, login, `GET /foto/:filename` e `GET /api/beers` richiedono `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
+Usare JSON con Content-Type application/json per POST e PATCH, salvo il caricamento multipart (massimo 64 KiB). Tutti i percorsi tranne health, login, logout, `GET /foto/:filename` e `GET /api/beers` richiedono una sessione valida o `Authorization: Bearer <token>`. Identificativi interi positivi. GET e PATCH restituiscono 200, le creazioni 201 con il record salvato. Nessuna cancellazione esposta.
 
 ## Accesso
 
 | Metodo | Percorso | Risultato |
 |---|---|---|
 | GET | /health | Verifica SELECT 1 e restituisce {"ok":true} |
-| POST | /api/auth/login | Riceve username e password, restituisce {"token":"..."} valido 8 ore. Massimo 10 richieste al minuto per IP |
+| POST | /api/auth/login | Riceve username e password, avvia la sessione web o restituisce un token Bearer. Massimo 10 richieste al minuto per IP |
 | GET | /api/auth/me | Profilo corrente con id, username, ruolo, created_at |
+| POST | /api/auth/logout | Termina la sessione web. Risponde 204 oppure 403 se manca l’intestazione richiesta. |
+
+Per configurazione, intestazioni, durata e implementazione consulta la [guida alla gestione dei cookie di sessione](cookie.md).
 
 ## Catalogo e permessi
 
@@ -84,7 +87,7 @@ Le risposte di errore usano la proprietà error, con campi per gli errori di val
 
 ## Foto delle birre
 
-Inviare `POST /api/photos` con token Bearer e un unico campo file `foto` in multipart/form-data. In Postman selezionare Body → form-data → File e lasciare al client la generazione del Content-Type con il boundary.
+Inviare `POST /api/photos` con autenticazione e un unico campo file `foto` in multipart/form-data. In Postman selezionare Body → form-data → File e lasciare al client la generazione del Content-Type con il boundary.
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" -F "foto=@/percorso/birra.jpg" "$BASE/photos"
@@ -104,7 +107,7 @@ Gli errori includono 400 per campo errato o mancante, 401 senza token valido, 41
 
 ## Lettura di codici a barre e QR
 
-`POST /api/photos/scan` richiede un token Bearer. In Postman selezionare **Body → form-data**, aggiungere la chiave **foto** di tipo **File** e scegliere una foto JPEG, PNG o WebP. Lasciare che Postman imposti Content-Type e boundary. Valgono gli stessi limiti di POST /api/photos.
+`POST /api/photos/scan` richiede autenticazione. In Postman selezionare **Body → form-data**, aggiungere la chiave **foto** di tipo **File** e scegliere una foto JPEG, PNG o WebP. Lasciare che Postman imposti Content-Type e boundary. Valgono gli stessi limiti di POST /api/photos.
 
 ```sh
 # BASE termina con /api

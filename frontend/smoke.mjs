@@ -28,7 +28,12 @@ try {
       url = new URL(req.url()),
       key = url.pathname.slice(5)
     if (key === 'beers' && req.method() === 'GET') return route.continue()
-    if (key === 'auth/login') return route.fulfill({ json: { token: 'test' } })
+    // Il browser conserva la sessione simulata solo dopo il login.
+    if (key === 'auth/login')
+      return route.fulfill({ headers: { 'Set-Cookie': 'birre_session=test; Path=/api; HttpOnly' }, json: { ok: true } })
+    // La prima verifica del profilo avviene anche per i visitatori.
+    if (key === 'auth/me' && !(await route.request().headerValue('cookie'))?.includes('birre_session=test'))
+      return route.fulfill({ status: 401, json: {} })
     if (key === 'auth/me')
       return route.fulfill({
         json: { username: 'tester', ruolo: 'admin', id: 1 },
@@ -49,7 +54,7 @@ try {
     if (req.method() === 'GET') return route.fulfill({ json: [] })
     // Verifichiamo il campo multipart e il token su entrambe le operazioni fotografiche.
     if (key.startsWith('photos')) {
-      assert.equal(req.headers().authorization, 'Bearer test')
+      assert.match(await req.headerValue('cookie'), /birre_session=test/)
       assert.ok(req.postDataBuffer().includes('name="foto"'))
       writes.push(key)
       return route.fulfill({
@@ -110,10 +115,12 @@ try {
     await p.locator('form input').first().fill('Test')
     // Solo per la birra compiliamo i dati aggiuntivi e le due immagini.
     if (name === 'birra') {
-      // Attendiamo le opzioni simulate prima di selezionare le relazioni.
-      for (const field of ['birrificio_id', 'location_id', 'stile_id']) {
-        await p.locator('select[name="' + field + '"]').selectOption('7')
+      // Birrificio e location usano React Select. Il menu stile resta un select HTML.
+      for (const field of ['birrificio_id', 'location_id']) {
+        await p.locator('#' + field).click()
+        await p.getByRole('option', { name: 'Esempio' }).click()
       }
+      await p.locator('[name=stile_id]').selectOption('7')
       // La Pilsener deve impostare la seconda tacca e mostrare il riferimento SRM.
       const range = p.locator('#colore_indice')
       const style = p.locator('[name=stile_id]')

@@ -30,11 +30,20 @@ Sostituisci gradualmente il dialog provvisorio con quello di `App.jsx`. Trascriv
 
 1. In [LoginForm.jsx](../src/components/account/LoginForm.jsx) collega `onSubmit` al form. Chiama `preventDefault()` per mantenere la pagina. Leggi `new FormData(event.currentTarget)` prima delle operazioni asincrone.
 2. Estrai `username` e `password`. Applica `trim()` solo al nome. Passa a `api('auth/login', credentials, false)` un oggetto JSON con queste due proprietà. Il terzo argomento rende pubblica la richiesta.
-3. Scrivi `session.token = token` e attendi `api('auth/me')`. Il [client](../src/services/client.js) aggiunge il Bearer token. Passa il profilo al genitore con `onLogin`.
-4. In App aggiorna `user` e `page` con la destinazione memorizzata. Al ricaricamento verifica il token salvato. Registra e rimuovi il gestore `expired` dentro `useEffect`.
+3. In [client.js](../src/services/client.js) aggiungi `X-Session: cookie` alle richieste. Con `credentials: 'same-origin'` il browser può ricevere e inviare cookie alla stessa origine. In locale Vite inoltra /api al backend. Nel container lo fa Nginx.
+4. Dopo il login attendi `api('auth/me')` e passa il profilo a `onLogin`. In [App.jsx](../src/App.jsx) aggiorna `user` e apri la destinazione richiesta. Al caricamento chiama `api('auth/me', undefined, false)`. Il terzo argomento evita l'avviso di sessione scaduta per chi visita il sito senza aver mai eseguito il login.
 5. In [Account.jsx](../src/components/account/Account.jsx) genera i pulsanti dall'oggetto `actions`. Il ruolo decide l'etichetta. Il server resta responsabile dei permessi.
 
-**Prova.** Da visitatore scegli «Leggi codice», cerca un codice assente e conferma «Aggiungi birra». Dopo il login dovrai trovarti direttamente nel modulo. Verifica anche «Esci». La chiave `token` in sessionStorage deve sparire, mentre `savedBeers` in localStorage rimane disponibile.
+**Prova.** Da visitatore scegli «Leggi codice», cerca un codice assente e conferma «Aggiungi birra». Dopo il login dovrai trovarti direttamente nel modulo. Verifica anche «Esci». Il cookie deve sparire e le preferite devono rimanere disponibili.
+
+### Come nasce e come viene letta la sessione
+
+1. **Creazione.** In [http.js](../../backend/src/http.js), dopo la verifica della password, `jwt.sign` firma un token con l'ID utente e la scadenza. La password resta fuori dal cookie. Il server converte `SESSION_DAYS` in secondi per il JWT e in millisecondi per `res.cookie`. Dieci giorni equivalgono a 864 000 secondi.
+2. **Salvataggio.** Express invia l'intestazione `Set-Cookie` con nome `birre_session` e durata `Max-Age`. Il browser la salva nel proprio profilo. `HttpOnly` impedisce al codice React di leggere il valore. `SameSite=Lax` limita l'invio da altri siti. Su HTTPS il server aggiunge `Secure`.
+3. **Lettura.** Alla riapertura il browser allega automaticamente l'intestazione `Cookie` a `GET /api/auth/me`. Sul server `readCookie` estrae il JWT, `jwt.verify` verifica firma e scadenza e Prisma rilegge l'utente con il ruolo attuale. React riceve il profilo. Senza sessione valida si resta visitatori.
+4. **Uscita.** Il pulsante Esci chiama `POST /api/auth/logout`. Express usa `clearCookie` con lo stesso nome e percorso e una data già trascorsa. Il browser elimina la voce e React chiude i moduli privati.
+
+Per controllare la durata in Chrome apri gli strumenti sviluppatore, poi **Application → Cookies → dominio della webapp**. Cerca `birre_session` e verifica la scadenza e il percorso `/api`. Chiudi e riapri Chrome con lo stesso profilo per verificare il ripristino. Evita di condividere il valore del cookie.
 
 ## Passo 3 · Aggiungi le recensioni
 

@@ -6,7 +6,7 @@
 
 ## Passo 1 · Un solo punto per le chiamate HTTP
 
-Crea [src/services/client.js](../src/services/client.js). Ricostruisci prima `api`, poi `all`. Nel progetto completo nello stesso file trovi anche `session` e `sendPhoto`. Se li rimandi alla tappa successiva ricordati che `api` usa `session` per le richieste autenticate.
+Crea [src/services/client.js](../src/services/client.js). Ricostruisci prima `api`, poi `all`. Nello stesso file trovi anche `sendPhoto`. Il browser gestisce il cookie di sessione e `api` invia `X-Session: cookie`.
 
 | Espressione | Risultato |
 | --- | --- |

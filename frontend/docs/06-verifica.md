@@ -54,7 +54,7 @@ Le destinazioni dirette per le API mantengono un solo proxy davanti a Express. I
 | La pagina restituisce HTML invece dell'array JSON | Verifica il proxy e il prefisso `/api/` nel pannello Rete |
 | `GET /beers` restituisce 404 | Usa `GET /api/beers` |
 | Il login risponde 400 | Controlla Content-Type application/json e le proprietà username e password |
-| Una richiesta protetta risponde 401 | Controlla sessione e intestazione Bearer senza condividere il token |
+| Una richiesta protetta risponde 401 | Verifica scadenza e percorso del cookie birre_session senza condividerne il valore |
 | Il server risponde 500 anche su health | Esegui db:check e verifica PGHOST e porta del database |
 | Il proxy risponde 413 | Confronta il limite di Nginx con MAX_UPLOAD_MB |
 | Il container risulta unhealthy | Confronta PORT nel container e porta dell'healthcheck |

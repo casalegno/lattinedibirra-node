@@ -1,5 +1,5 @@
-// Il servizio centralizza l'invio del JSON e la lettura del token.
-import { api, session } from '../../services/client'
+// Il servizio centralizza l'invio del JSON e la gestione della sessione.
+import { api } from '../../services/client'
 
 // onLogin riporta il profilo ad App, che conosce la pagina richiesta prima del login.
 export default function LoginForm({ busy, run, onLogin }) {
@@ -16,9 +16,8 @@ export default function LoginForm({ busy, run, onLogin }) {
         password: fields.get('password'),
       }
       // false indica che il login è pubblico e non ha bisogno di un token precedente.
-      const { token } = await api('auth/login', credentials, false)
-      // Il setter salva il JWT nella scheda prima di interrogare la rotta protetta.
-      session.token = token
+      // Il browser salva il cookie da Set-Cookie prima che la Promise si risolva.
+      await api('auth/login', credentials, false)
       // Leggiamo dal server il ruolo effettivo dell'account connesso.
       onLogin(await api('auth/me'))
     })

@@ -29,6 +29,35 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   await call('beers/1', { nome }, 401, 'PATCH');
   await call('breweries', undefined, 401);
   token = (await call('auth/login', credentials, 200)).token;
+  // Simuliamo il login della webapp dietro un proxy HTTPS e leggiamo Set-Cookie.
+  const base = 'http://127.0.0.1:' + server.address().port + '/api/';
+  const headers = { 'X-Session': 'cookie', 'X-Forwarded-Proto': 'https', 'Content-Type': 'application/json' };
+  const login = await fetch(base + 'auth/login', { method: 'POST', headers, body: JSON.stringify(credentials) });
+  // Il frontend non deve ricevere una seconda copia leggibile del JWT.
+  assert.deepEqual(await login.json(), { ok: true });
+  const cookie = login.headers.get('set-cookie');
+  // Cookie e firma devono scadere dopo lo stesso numero di secondi.
+  const seconds = Number(process.env.SESSION_DAYS || 10) * 86400;
+  assert.ok(cookie.includes('Max-Age=' + seconds + ';'));
+  for (const flag of ['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/api']) assert.ok(cookie.includes(flag));
+  const pair = cookie.split(';')[0];
+  const jwt = require('jsonwebtoken');
+  const claims = jwt.verify(pair.split('=')[1], process.env.JWT_SECRET);
+  assert.equal(claims.exp - claims.iat, seconds);
+  // Solo la coppia nome=valore torna nella richiesta HTTP successiva.
+  headers.Cookie = 'other=abc; ' + pair;
+  const profile = await fetch(base + 'auth/me', { headers });
+  assert.equal((await profile.json()).username, nome);
+  // Le scritture prive dell'intestazione della webapp devono essere respinte.
+  const blocked = await fetch(base + 'locations', { method: 'POST', headers: { Cookie: pair } });
+  assert.equal(blocked.status, 403);
+  // Un token già scaduto non autorizza il profilo.
+  const expired = jwt.sign({ id: claims.id }, process.env.JWT_SECRET, { expiresIn: -1 });
+  assert.equal((await fetch(base + 'auth/me', { headers: { Cookie: 'birre_session=' + expired } })).status, 401);
+  // Il logout ordina al browser di eliminare il cookie dallo stesso percorso.
+  const logout = await fetch(base + 'auth/logout', { method: 'POST', headers });
+  assert.equal(logout.status, 204);
+  assert.match(logout.headers.get('set-cookie'), /^birre_session=; Path=\/api; Expires=Thu, 01 Jan 1970/);
   const other = { ...credentials, username: nome + 'b' };
   assert.equal((await call('users', other)).password_hash, undefined);
   const birrificio_id = (await call('breweries', { nome })).id;

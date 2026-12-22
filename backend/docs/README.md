@@ -1,6 +1,6 @@
 # Lattine di Birra
 
-Backend REST Node.js 22, Express e Prisma per PostgreSQL esterno. Il frontend React è distribuito nello stesso stack. Vedi [API ed esempi](API.md).
+Backend REST Node.js 22, Express e Prisma per PostgreSQL esterno. Il frontend React è distribuito nello stesso stack. Vedi [API ed esempi](API.md) e [tutorial sui cookie di sessione](cookie.md).
 
 ## Configurazione
 

@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react'
 // La spunta accompagna i messaggi di conferma.
 import { Check } from 'lucide-react'
-// Il client gestisce HTTP, paginazione e token della scheda.
-import { api, all, session } from './services/client'
+// Il client gestisce HTTP, paginazione e sessione.
+import { api, all } from './services/client'
 // Gli hook raggruppano le letture asincrone e i criteri del catalogo.
 import useRequest from './hooks/useRequest'
 import useCatalog from './hooks/useCatalog'
@@ -121,41 +121,51 @@ export default function App() {
     open('detail')
   }
 
+  // Esci richiede al server di cancellare il cookie, inaccessibile a JavaScript.
   function logout() {
-    // Il setter elimina la chiave dal sessionStorage.
-    session.token = null
-    // La barra di navigazione torna a mostrare Accedi.
+    // In caso di errore manteniamo la finestra aperta per permettere un nuovo tentativo.
+    run(async () => {
+      // La risposta elimina il cookie anche se la sessione è già scaduta.
+      await api('auth/logout', {}, false)
+      // Aggiorniamo la pagina solo dopo la conferma del server.
+      clearProfile()
+    })
+  }
+
+  // Una sessione scaduta richiede solo la pulizia dell'interfaccia.
+  function clearProfile() {
+    // Chiudiamo anche l'eventuale modulo secondario.
     setSecondary('')
     setUser(null)
     // La rimozione del dialog elimina anche i dati privati dei moduli.
     setPage('')
   }
 
-  // Al primo caricamento verifichiamo il token già presente nella scheda.
+  // Alla riapertura il browser invia automaticamente il cookie a /api/auth/me.
   useEffect(() => {
-    // Una risposta vecchia non deve sostituire una nuova sessione.
-    const token = session.token
-    // Se il backend rifiuta il JWT il client invia l'evento expired.
+    // Ignoriamo le risposte che arrivano dopo lo smontaggio o un nuovo login.
+    let active = true
+    // Un 401 durante un'azione protetta richiede un nuovo accesso.
     function expired() {
-      // Chiudiamo il modulo riservato e ripristiniamo la navigazione pubblica.
-      logout()
-      // Spieghiamo perché è necessario accedere nuovamente.
+      clearProfile()
       notify('Sessione scaduta. Accedi di nuovo.')
     }
-    // Registriamo il gestore prima della prima richiesta autenticata.
+    // Registriamo il gestore anche per le richieste successive al ripristino.
     window.addEventListener('expired', expired)
-    // Ripristiniamo il profilo solo se il token è ancora lo stesso.
-    if (token)
-      api('auth/me')
-        .then((profile) => {
-          if (session.token === token) setUser(profile)
-        })
-        .catch(() => {
-          if (session.token === token) logout()
-        })
-    // Quando App viene smontato rimuoviamo il gestore dal browser.
-    return () => window.removeEventListener('expired', expired)
-  }, [])
+    // false evita un avviso di sessione scaduta ai visitatori senza cookie.
+    if (!user) api('auth/me', undefined, false)
+      .then((profile) => {
+        // Il backend verifica la firma e rilegge il ruolo dal database.
+        if (active) setUser(profile)
+      })
+      // Se la verifica fallisce il catalogo resta consultabile come visitatore.
+      .catch(() => {})
+    // React esegue la pulizia prima di ripetere l'effetto con il nuovo profilo.
+    return () => {
+      active = false
+      window.removeEventListener('expired', expired)
+    }
+  }, [user])
 
   // Il messaggio scompare automaticamente dopo tre secondi e mezzo.
   useEffect(() => {

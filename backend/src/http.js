@@ -28,6 +28,28 @@ const { createUser, verify, publicFields, username } = require('./auth');
 const app = express();
 // process.env contiene le variabili d'ambiente. Il modulo db ha già caricato la configurazione.
 const secret = process.env.JWT_SECRET;
+// Una variabile vuota o assente usa dieci giorni. Rifiutiamo durate non valide all'avvio.
+const days = z.coerce.number().int().positive().max(400).parse(process.env.SESSION_DAYS || 10);
+// jsonwebtoken misura la durata in secondi. Express vuole millisecondi per maxAge.
+const lifetime = days * 24 * 60 * 60;
+// Usiamo lo stesso nome in fase di creazione, lettura e cancellazione.
+const cookieName = 'birre_session';
+
+// Il proxy inoltra il protocollo originale. In locale possiamo usare HTTP con Vite.
+function cookieOptions(req) {
+  // HttpOnly impedisce la lettura da JavaScript. Il browser invia il cookie solo alle API.
+  return { httpOnly: true, sameSite: 'lax', secure: req.secure, path: '/api' };
+}
+
+// Estraiamo il valore del nostro JWT tra le coppie nome=valore inviate dal browser.
+function readCookie(req) {
+  // Il segno di uguale evita di confondere cookie con nomi simili.
+  const prefix = cookieName + '=';
+  // In assenza dell'intestazione Cookie la ricerca restituisce undefined.
+  const pair = req.get('cookie')?.split(/;\s*/).find(item => item.startsWith(prefix));
+  // Il JWT contiene solo caratteri sicuri per un cookie e non richiede decodifica.
+  return pair?.slice(prefix.length);
+}
 // Se la chiave manca o è troppo corta, throw interrompe l'avvio. Il controllo della lunghezza da
 // solo non garantisce una chiave casuale.
 if (!secret || secret.length < 32) throw new Error('JWT_SECRET richiede almeno 32 caratteri');
@@ -81,8 +103,8 @@ const login = z.strictObject({ username, password: z.string().min(1).max(1024) }
  * 429.
  *
  * Se i dati sono validi, cerca l'utente e verifica la password. Credenziali errate producono
- * 401. Al successo il client riceve un token firmato valido 8 ore, da inviare come
- * Authorization: Bearer <token>.
+ * 401. Con X-Session: cookie il browser riceve il JWT solo nel cookie HttpOnly.
+ * Gli altri client ricevono il token nel JSON per continuare a usare Bearer.
  */
 api.post('/auth/login', rateLimit({ windowMs: 60000, limit: 10,
   message: { error: 'Troppi tentativi' } }), async (req, res) => {
@@ -91,7 +113,22 @@ api.post('/auth/login', rateLimit({ windowMs: 60000, limit: 10,
   if (!user || !await verify(input.password, user.password_hash)) {
     return res.status(401).json({ error: 'Credenziali non valide' });
   }
-  res.json({ token: jwt.sign({ id: user.id }, secret, { expiresIn: '8h' }) });
+  const token = jwt.sign({ id: user.id }, secret, { expiresIn: lifetime });
+  res.set('Cache-Control', 'no-store');
+  if (req.get('X-Session') === 'cookie') {
+    res.cookie(cookieName, token, { ...cookieOptions(req), maxAge: lifetime * 1000 });
+    return res.json({ ok: true });
+  }
+  res.json({ token });
+});
+
+/**
+ * POST /api/auth/logout · Cancella il cookie anche se il JWT è scaduto.
+ * Non richiede dati. Risponde 204 o 403 se manca l'intestazione della webapp.
+ */
+api.post('/auth/logout', (req, res) => {
+  if (req.get('X-Session') !== 'cookie') return res.sendStatus(403);
+  res.clearCookie(cookieName, cookieOptions(req)).sendStatus(204);
 });
 
 // Creiamo un router dedicato all'elenco pubblico. In questo punto è ancora vuoto.
@@ -108,10 +145,15 @@ api.use(publicCatalog);
  * successivo.
  */
 api.use(async (req, res, next) => {
-  // La regex richiede Bearer seguito da uno spazio e dal token senza spazi. La i ignora maiuscole
-  // e minuscole. [1] estrae il primo gruppo catturato. I due ?. restituiscono undefined se manca
-  // l'header o la corrispondenza.
-  const token = req.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
+  // Un header esplicito ha precedenza sul cookie, anche se il Bearer è malformato.
+  const authorization = req.get('authorization');
+  const token = authorization === undefined ? readCookie(req) : authorization.match(/^Bearer (\S+)$/i)?.[1];
+  // Un modulo HTML esterno non può aggiungere questa intestazione alle scritture con cookie.
+  if (!authorization && token && !['GET', 'HEAD'].includes(req.method) && req.get('X-Session') !== 'cookie') {
+    return res.status(403).json({ error: 'Intestazione X-Session mancante' });
+  }
+  // Il profilo e i dati riservati vanno letti dalla sessione corrente, senza cache.
+  res.set('Cache-Control', 'no-store');
   // Usiamo let perché assegneremo il contenuto verificato del token dentro try e lo leggeremo
   // dopo.
   let payload;

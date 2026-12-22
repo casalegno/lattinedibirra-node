@@ -1,22 +1,7 @@
-// Il getter legge il token dalla scheda attiva anche dopo un aggiornamento della pagina.
-export const session = {
-  get token() {
-    return sessionStorage.getItem('token')
-  },
-  // Assegnare null a session.token rimuove la sessione senza salvare le credenziali.
-  set token(value) {
-    if (value) sessionStorage.setItem('token', value)
-    else sessionStorage.removeItem('token')
-  },
-}
-
 // path è relativo a /api/. Il terzo argomento permette di indicare una richiesta pubblica.
 export async function api(path, data, authenticated = true, method) {
-  // Costruiamo le intestazioni per questa singola richiesta.
-  const headers = {}
-  // Il prefisso Bearer permette al backend di riconoscere il token JWT.
-  if (authenticated && session.token)
-    headers.Authorization = 'Bearer ' + session.token
+  // La webapp richiede il cookie HttpOnly. La stessa intestazione identifica le scritture.
+  const headers = { 'X-Session': 'cookie' }
   // FormData contiene il file originale. Il browser aggiunge i separatori multipart.
   const file = data instanceof FormData
   // Per gli altri moduli comunichiamo al server che riceverà un oggetto JSON.
@@ -24,6 +9,8 @@ export async function api(path, data, authenticated = true, method) {
   // await sospende questa funzione fino alla risposta, lasciando attiva la pagina.
   const response = await fetch('/api/' + path, {
     headers,
+    // Il browser conserva e invia il cookie alle API servite dalla stessa origine.
+    credentials: 'same-origin',
     // Il chiamante può scegliere PATCH; senza override, GET e POST restano i valori predefiniti.
     method: method || (data ? 'POST' : 'GET'),
     // Con undefined, JSON.stringify restituisce undefined e la GET resta senza corpo.
@@ -35,8 +22,6 @@ export async function api(path, data, authenticated = true, method) {
   if (!response.ok) {
     // Solo un 401 su una rotta protetta invalida la sessione già aperta.
     if (response.status === 401 && authenticated) {
-      // Rimuoviamo il token scaduto prima di aggiornare l'interfaccia.
-      session.token = null
       // App ascolta questo evento per chiudere l'area riservata.
       window.dispatchEvent(new Event('expired'))
     }

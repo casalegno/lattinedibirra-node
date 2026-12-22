@@ -81,6 +81,7 @@ Apri **Environment variables** nella schermata dello stack. Con **Add an environ
 | PGUSER | Ruolo PostgreSQL dell'app. Default `birre` |
 | PGPASSWORD | Password del ruolo PostgreSQL, distinta da quella di accesso alla webapp |
 | JWT_SECRET | Segreto dell'API di almeno 32 caratteri. Campo necessario |
+| SESSION_DAYS | Durata della sessione in giorni, da 1 a 400. Predefinito 10 |
 | DOCKER_PGHOST | `postgres`, nome DNS sulla rete condivisa |
 | DOCKER_PGPORT | `5432`, porta interna del database |
 | DATA_VOLUME | Nome del volume esistente. Default `lattinedibirra-data` |
