@@ -1,4 +1,21 @@
 // path è relativo a /api/. Il terzo argomento permette di indicare una richiesta pubblica.
+/**
+ * Invia una richiesta relativa a /api e converte le risposte di errore in eccezioni.
+ * @param {string} path - Percorso senza prefisso /api/.
+ * @param {object|FormData} [data] - Corpo JSON o multipart.
+ * @param {boolean} [authenticated] - Se vero un 401 segnala la scadenza della sessione.
+ * @param {string} [method] - Verbo HTTP esplicito, per esempio PATCH o DELETE.
+ * @returns {Promise<object|object[]>}
+ * @see App (../App.jsx)
+ * @see AccessForm (../components/account/AccessForm.jsx)
+ * @see LoginForm (../components/account/LoginForm.jsx)
+ * @see UserForm (../components/account/UserForm.jsx)
+ * @see BarcodeScanner (../components/catalog/BarcodeScanner.jsx)
+ * @see EntryForm (../components/forms/EntryForm.jsx)
+ * @see Reviews (../components/reviews/Reviews.jsx)
+ * @see all
+ * @see sendPhoto
+ */
 export async function api(path, data, authenticated = true, method) {
   // La webapp richiede il cookie HttpOnly. La stessa intestazione identifica le scritture.
   const headers = { 'X-Session': 'cookie' }
@@ -17,7 +34,14 @@ export async function api(path, data, authenticated = true, method) {
     body: file ? data : JSON.stringify(data),
   })
   // Un proxy potrebbe rispondere con una pagina di errore al posto del JSON.
-  const body = await response.json().catch(() => ({}))
+  const body = await response.json().catch(
+    /**
+     * Usa un oggetto vuoto se manca una risposta JSON.
+     * @returns {object}
+     * @see api → catch
+     */
+    () => ({}),
+  )
   // fetch risolve la Promise anche per un 401 o un 500. Controlliamo quindi ok.
   if (!response.ok) {
     // Solo un 401 su una rotta protetta invalida la sessione già aperta.
@@ -46,6 +70,18 @@ export async function api(path, data, authenticated = true, method) {
 }
 
 // All'inizio non conosciamo il numero di pagine disponibili.
+/**
+ * Unisce pagine da cento record fino alla prima pagina incompleta.
+ * @param {string} path - Risorsa con eventuali filtri.
+ * @param {boolean} [authenticated] - Propaga ad api la gestione del 401.
+ * @returns {Promise<object[]>}
+ * @see loadBeers (../App.jsx)
+ * @see requests (../components/account/AdminMenu.jsx)
+ * @see users (../components/account/AdminMenu.jsx)
+ * @see BeerForm (../components/forms/BeerForm.jsx)
+ * @see RelationEditor (../components/forms/RelationEditor.jsx)
+ * @see loadReviews (../components/reviews/Reviews.jsx)
+ */
 export async function all(path, authenticated = true) {
   // rows conterrà le righe già scaricate.
   const rows = []
@@ -67,6 +103,14 @@ export async function all(path, authenticated = true) {
 }
 
 // Scansione e salvataggio usano lo stesso formato multipart.
+/**
+ * Invia una foto come multipart per la scansione o il salvataggio.
+ * @param {File} file - Immagine scelta nel modulo.
+ * @param {string} route - photos oppure photos/scan.
+ * @returns {Promise<object>}
+ * @see scan (../components/forms/BeerForm.jsx)
+ * @see prepare (../components/forms/BeerForm.jsx)
+ */
 export function sendPhoto(file, route) {
   // Creiamo l'equivalente di un modulo HTML con un campo file.
   const body = new FormData()

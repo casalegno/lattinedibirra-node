@@ -11,11 +11,21 @@ import { all } from '../../services/client'
  * useRequest chiama questa funzione quando App apre una delle tre finestre.
  * @param {'breweries'|'locations'|'beers'} resource - Risorsa da leggere tramite GET.
  * @returns {Promise<object[]>} Voci ordinate per nome, anche se prive di birre.
+ * @see useRequest in RelationEditor (../../hooks/useRequest.js)
  */
 async function loadOptions(resource) {
   // La lista restituita da all appartiene a questa finestra.
   const rows = await all(resource)
-  return rows.sort((a, b) => a.nome.localeCompare(b.nome, 'it'))
+  return rows.sort(
+    /**
+     * Confronta i nomi delle voci in italiano.
+     * @param {object} a - Primo termine.
+     * @param {object} b - Secondo termine.
+     * @returns {number}
+     * @see loadOptions → sort
+     */
+    (a, b) => a.nome.localeCompare(b.nome, 'it'),
+  )
 }
 
 /**
@@ -30,6 +40,7 @@ async function loadOptions(resource) {
  * @param {Function} props.onAdd - App apre il modulo vuoto della risorsa.
  * @param {Function} props.onSelect - Pulisce gli errori relativi alla scelta precedente.
  * @returns {import('react').ReactElement} Menu e modulo della voce scelta.
+ * @see App — pannelli di gestione delle birre, dei birrifici e delle location (../../App.jsx)
  */
 export default function RelationEditor({
   resource,
@@ -66,26 +77,63 @@ export default function RelationEditor({
           className="relation-select"
           classNamePrefix="relation"
           placeholder="Cerca per nome…"
-          noOptionsMessage={() => 'Nessun risultato'}
+          noOptionsMessage={
+            /**
+             * Segnala l’assenza di voci.
+             * @returns {string}
+             * @see RelationEditor → Select.noOptionsMessage
+             */
+            () => 'Nessun risultato'
+          }
           options={data}
           // Il birrificio e il codice aiutano a distinguere birre omonime.
-          getOptionLabel={(item) =>
-            resource === 'beers'
-              ? [item.nome, item.birrificio?.nome, item.codice]
-                  .filter(Boolean)
-                  .join(' · ')
-              : item.nome
+          getOptionLabel={
+            /**
+             * Distingue le birre anche tramite birrificio e codice.
+             * @param {object} item - Elemento da valutare.
+             * @returns {string}
+             * @see RelationEditor → Select.getOptionLabel
+             */
+            (item) =>
+              resource === 'beers'
+                ? [item.nome, item.birrificio?.nome, item.codice]
+                    .filter(Boolean)
+                    .join(' · ')
+                : item.nome
           }
-          getOptionValue={(item) => String(item.id)}
+          getOptionValue={
+            /**
+             * Usa l’ID come chiave del menu.
+             * @param {object} item - Elemento da valutare.
+             * @returns {string}
+             * @see RelationEditor → Select.getOptionValue
+             */
+            (item) => String(item.id)
+          }
           value={record}
           isLoading={pending}
-          loadingMessage={() => 'Caricamento…'}
+          loadingMessage={
+            /**
+             * Indica che le opzioni sono in arrivo.
+             * @returns {string}
+             * @see RelationEditor → Select.loadingMessage
+             */
+            () => 'Caricamento…'
+          }
           isDisabled={busy || Boolean(error)}
-          onChange={(item) => {
-            // Cambiare voce azzera anche l'eventuale errore della precedente.
-            onSelect()
-            setRecord(item)
-          }}
+          onChange={
+            /**
+             * Seleziona la voce e cancella eventuali errori.
+             * @param {object} item - Elemento da valutare.
+             * @returns {void}
+             * @see RelationEditor → Select.onChange
+             */
+            (item) => {
+              // Cambiare voce azzera anche l'eventuale errore della precedente.
+              onSelect()
+              setRecord(item)
+            }
+          }
         />
       </div>
       {/* Cambiando ID React ricrea i campi con i valori della nuova voce. */}

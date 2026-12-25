@@ -1,4 +1,12 @@
 // La prop p contiene i quattro colori della palette scelta da Can.
+/**
+ * Disegna il motivo SVG «toro» all’interno della lattina.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {string[]} props.p - Palette di colori preparata da Can.
+ * @returns {import('react').ReactElement}
+ * @see Can — componente Motif scelto tramite svgImage (../catalog/Can.jsx)
+ * @see index — registro SVG (./index.js)
+ */
 export default function Bull({ p }) {
   // Restituiamo solo il motivo. La sagoma e il riflesso sono gestiti da Can.
   // La tavola sorgente è 4000 x 4000: questa scala mantiene il muso entro l'area della lattina.

@@ -21,6 +21,8 @@ import EntryForm from './EntryForm'
  * @returns {import('react').ReactElement} Modulo collegato a POST e PATCH di /api/breweries.
  * @see ../../App.jsx
  * @see ./EntryForm.jsx
+ * @see App — selezione dinamica del modulo (../../App.jsx)
+ * @see RelationEditor — Form per la voce scelta (./RelationEditor.jsx)
  */
 export default function BreweryForm(props) {
   // I due label diventano children di EntryForm. I name corrispondono alle colonne Prisma.

@@ -4,22 +4,35 @@ import { api } from '../../services/client'
 /**
  * App mostra questo modulo quando LoginForm apre "Richiedi accesso".
  * @param {object} props - Stato dell'invio, gestione degli errori e ritorno al login.
+ * @param {boolean} props.busy - Invio in corso.
+ * @param {Function} props.run - Esegue l’operazione e gestisce gli errori.
+ * @param {Function} props.onSent - Torna al login dopo la conferma.
  * @returns {import('react').ReactElement} Modulo pubblico per nome e cellulare.
+ * @see App — pagina request (../../App.jsx)
  */
 export default function AccessForm({ busy, run, onSent }) {
   /**
    * React chiama submit da onSubmit. La richiesta non contiene password o ruolo.
    * @param {import('react').FormEvent<HTMLFormElement>} event - Invio del modulo.
+   * @returns {void}
+   * @see AccessForm — onSubmit del form
    */
   function submit(event) {
     // Conserviamo la pagina e leggiamo i campi prima di avviare la richiesta.
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     // La conferma compare solo dopo il salvataggio sul server.
-    run(async () => {
-      await api('access-requests', Object.fromEntries(fields), false)
-      onSent()
-    })
+    run(
+      /**
+       * Invia il recapito e conferma la richiesta.
+       * @returns {Promise<void>}
+       * @see App.run (../../App.jsx) — azione passata da submit
+       */
+      async () => {
+        await api('access-requests', Object.fromEntries(fields), false)
+        onSent()
+      },
+    )
   }
   // Il telefono è testo per conservare prefisso internazionale e zeri.
   return (
@@ -48,7 +61,11 @@ export default function AccessForm({ busy, run, onSent }) {
 /**
  * AccessForm e UserForm usano lo stesso formato per il numero.
  * @param {object} props - Valore iniziale e obbligatorietà del campo.
+ * @param {string} [props.value] - Numero da mostrare.
+ * @param {boolean} [props.required] - Se vero il campo è obbligatorio.
  * @returns {import('react').ReactElement} Campo telefonico con tastiera mobile dedicata.
+ * @see AccessForm
+ * @see UserForm (./UserForm.jsx)
  */
 export function PhoneField({ value = '', required = false }) {
   // La verifica definitiva del numero normalizzato avviene anche sul server.

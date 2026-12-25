@@ -2,7 +2,7 @@
 import { useRef, useEffect } from 'react'
 // X rappresenta il pulsante di chiusura.
 // squarePen rappresenta il pulsante di modifica.
-import { X, SquarePen} from 'lucide-react'
+import { X, SquarePen } from 'lucide-react'
 
 /**
  * Mostra una finestra modale nativa con il contenuto passato dal componente
@@ -27,6 +27,7 @@ import { X, SquarePen} from 'lucide-react'
  * @param {string} props.title - Titolo usato come etichetta accessibile.
  * @returns {import('react').ReactElement} L'elemento `<dialog>` renderizzato.
  * @see {@link ../../App.jsx|App.jsx}, il componente chiamante.
+ * @see App — dialog principale e finestre secondarie (../../App.jsx)
  */
 export default function Dialog({
   children,
@@ -41,17 +42,36 @@ export default function Dialog({
   // Prima del montaggio il riferimento non contiene ancora un elemento HTML.
   const dialog = useRef(null)
   // Dopo il montaggio il browser può gestire lo sfondo e il focus della modale.
-  useEffect(() => {
-    // Se la finestra è nascosta non la apriamo. React conserva comunque il suo contenuto.
-    if (!active) return
-    // Salviamo il nodo per poterlo chiudere anche durante lo smontaggio.
-    const node = dialog.current
-    // showModal blocca l'interazione con il catalogo sottostante.
-    node.showModal()
-    // Prima di cambiare finestra close libera lo sfondo senza distruggere il modulo.
-    return () => node.close()
-  }, [active])
+  useEffect(
+    /**
+     * Apre la finestra attiva e prepara la chiusura.
+     * @returns {Function|undefined}
+     * @see Dialog → useEffect
+     */
+    () => {
+      // Se la finestra è nascosta non la apriamo. React conserva comunque il suo contenuto.
+      if (!active) return
+      // Salviamo il nodo per poterlo chiudere anche durante lo smontaggio.
+      const node = dialog.current
+      // showModal blocca l'interazione con il catalogo sottostante.
+      node.showModal()
+      // Prima di cambiare finestra close libera lo sfondo senza distruggere il modulo.
+      /**
+       * Chiude il dialog quando cambia la finestra attiva.
+       * @returns {void}
+       * @see Dialog → useEffect
+       */
+      return () => node.close()
+    },
+    [active],
+  )
   // Durante un invio impediamo la chiusura per evitare di interrompere il flusso.
+  /**
+   * Intercetta la chiusura e la consente solo a operazione conclusa.
+   * @param {import('react').SyntheticEvent} event - Evento di annullamento della finestra o clic sulla X.
+   * @returns {void}
+   * @see Dialog — onCancel e onClick del pulsante Chiudi
+   */
   function dismiss(event) {
     // Evitiamo che Escape chiuda la finestra senza aggiornare lo stato React.
     event.preventDefault()
@@ -64,6 +84,7 @@ export default function Dialog({
    *
    * @param {React.MouseEvent<HTMLButtonElement>} event - Click sul pulsante.
    * @returns {void}
+   * @see Dialog — onClick del pulsante Modifica
    */
   function edit(event) {
     // Evitiamo il comportamento predefinito del pulsante dentro il dialog.
@@ -77,12 +98,20 @@ export default function Dialog({
       id={id}
       ref={dialog}
       aria-label={title}
-      onCancel={(event) => {
-        console.log(event);
-        // Anche Annulla nel selettore di file genera cancel, ma in quel caso target è l'input.
-        // currentTarget è il dialog. Chiudiamolo solo se l'evento nasce sulla finestra stessa.
-        if (event.target === event.currentTarget) dismiss(event)
-      }}
+      onCancel={
+        /**
+         * Ignora gli annullamenti originati da un input file.
+         * @param {import('react').SyntheticEvent<HTMLDialogElement>} event - Evento del controllo.
+         * @returns {void}
+         * @see Dialog → onCancel
+         */
+        (event) => {
+          console.log(event)
+          // Anche Annulla nel selettore di file genera cancel, ma in quel caso target è l'input.
+          // currentTarget è il dialog. Chiudiamolo solo se l'evento nasce sulla finestra stessa.
+          if (event.target === event.currentTarget) dismiss(event)
+        }
+      }
       // Lasciamo lo sfondo senza gestore per ignorare i clic esterni.
       // onClick={(e) => {
       //   if (e.target === e.currentTarget) dismiss(e)
@@ -94,7 +123,7 @@ export default function Dialog({
           aria-label="Chiudi"
           disabled={busy}
           onClick={dismiss}
-        > 
+        >
           <X />
         </button>
         {editable && (

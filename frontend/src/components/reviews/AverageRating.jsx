@@ -5,6 +5,14 @@ import { Star } from 'lucide-react'
 const decimal = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 2 })
 
 // Il componente riceve i dati della birra e non espone comandi per cambiare il voto.
+/**
+ * Formatta media e conteggio in sola lettura.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {object} props.beer - Birra con voto_medio e numero_voti.
+ * @returns {import('react').ReactElement}
+ * @see BeerCard (../catalog/BeerCard.jsx)
+ * @see BeerDetail (../catalog/BeerDetail.jsx)
+ */
 export default function AverageRating({ beer }) {
   // Gli alias rendono più brevi i nomi usati nel testo.
   const { voto_medio: average, numero_voti: count } = beer

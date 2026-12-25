@@ -1,4 +1,11 @@
 // La prop p contiene i quattro colori della palette scelta da Can.
+/**
+ * Disegna il motivo SVG «lupo alternativo» all’interno della lattina.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {string[]} props.p - Palette di colori preparata da Can.
+ * @returns {import('react').ReactElement}
+ * @see animals — registro degli animali, variante attualmente non esportata (./animals.jsx)
+ */
 export default function WolfR({ p }) {
   // Restituiamo solo il motivo. La sagoma e il riflesso sono gestiti da Can.
   return (
@@ -14,14 +21,22 @@ export default function WolfR({ p }) {
       {/* Sfaccettatura interna (petto, muso e criniera) */}
       <path d="M106 116L114 102 121 114 116 127 104 126Z" fill={p[2]} />
       {/* Ciuffi d'erba stilizzati sulla base */}
-      {[66, 86, 134, 150].map((x) => (
-        <path
-          key={x}
-          transform={`translate(${x} ${148 + (x % 9)})`}
-          d="M0 10L-3 0L0 6L3 -2L2 10Z"
-          fill={p[0]}
-        />
-      ))}
+      {[66, 86, 134, 150].map(
+        /**
+         * Posiziona un elemento del paesaggio lungo l’asse orizzontale.
+         * @param {number} x - Coordinata orizzontale.
+         * @returns {import('react').ReactElement}
+         * @see WolfR → map
+         */
+        (x) => (
+          <path
+            key={x}
+            transform={`translate(${x} ${148 + (x % 9)})`}
+            d="M0 10L-3 0L0 6L3 -2L2 10Z"
+            fill={p[0]}
+          />
+        ),
+      )}
     </g>
   )
 }

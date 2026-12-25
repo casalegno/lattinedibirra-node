@@ -1,3 +1,7 @@
+/**
+ * @file Esporta i paesaggi per il registro SVG.
+ * @see ./index.js
+ */
 // Rendi disponibile mountains con lo stesso nome usato nella raccolta svgImage.
 export { default as mountains } from './mountains'
 // Rendi disponibile sun con lo stesso nome usato nella raccolta svgImage.

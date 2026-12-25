@@ -1,3 +1,11 @@
+/**
+ * Disegna il motivo SVG «lupo» all’interno della lattina.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {string[]} props.p - Palette di colori preparata da Can.
+ * @returns {import('react').ReactElement}
+ * @see Can — componente Motif scelto tramite svgImage (../catalog/Can.jsx)
+ * @see index — registro SVG (./index.js)
+ */
 export default function Wolf({p}) {
 	return (
 		<g transform="translate(40 60) scale(0.035)">

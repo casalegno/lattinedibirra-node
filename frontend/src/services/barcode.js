@@ -8,9 +8,24 @@ import {
 } from 'zxing-wasm/reader'
 
 // locateFile indirizza il lettore al file locale anche quando il nome contiene un hash.
-prepareZXingModule({ overrides: { locateFile: () => wasmUrl } })
+prepareZXingModule({
+  overrides: {
+    /**
+     * Indica al lettore dove caricare WebAssembly.
+     * @returns {string}
+     * @see barcode → prepareZXingModule.locateFile
+     */
+    locateFile: () => wasmUrl,
+  },
+})
 
 // Una sola tela temporanea per sessione consente di elaborare un fotogramma alla volta.
+/**
+ * Prepara un canvas e restituisce la funzione che decodifica un fotogramma.
+ * @param {HTMLVideoElement} video - Video della fotocamera già in riproduzione.
+ * @returns {() => Promise<string|undefined>}
+ * @see start — caricamento dinamico in Camera (../components/catalog/BarcodeScanner.jsx)
+ */
 export function createReader(video) {
   // La tela resta in memoria e non compare nella pagina.
   const canvas = document.createElement('canvas')
@@ -25,6 +40,11 @@ export function createReader(video) {
   // willReadFrequently informa il browser che leggeremo spesso i pixel.
   const context = canvas.getContext('2d', { willReadFrequently: true })
   // Restituiamo la funzione che leggerà il fotogramma corrente a ogni chiamata.
+  /**
+   * Decodifica il fotogramma e restituisce il codice se presente.
+   * @returns {Promise<string|undefined>}
+   * @see Camera → tick (../components/catalog/BarcodeScanner.jsx)
+   */
   return async () => {
     // Copiamo solo i pixel visibili della fotocamera, senza registrare il video.
     context.drawImage(video, 0, 0, canvas.width, canvas.height)

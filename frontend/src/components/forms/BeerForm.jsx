@@ -31,16 +31,33 @@ const formats = 'image/jpeg,image/png,image/webp'
  * @param {boolean} limited - Se vero, i menu sono nascosti e si evitano le tre richieste.
  * @returns {Promise<{breweries?: object[], locations?: object[], styles?: object[]}>} Opzioni per risorsa o oggetto vuoto.
  * @see ../../hooks/useRequest.js
+ * @see useRequest in BeerForm (../../hooks/useRequest.js)
  */
 async function loadOptions(limited) {
   // La modifica ridotta non presenta menu e non richiede dati aggiuntivi.
   if (limited) return {}
   // Promise.all avvia le tre letture in parallelo e mantiene l'ordine iniziale.
   const entries = await Promise.all(
-    [...relations.map(([route]) => route), 'styles'].map(async (route) => [
-      route,
-      await all(route),
-    ]),
+    [
+      ...relations.map(
+        /**
+         * Estrae il percorso della risorsa.
+         * @param {Array} entry - Tupla con route.
+         * @returns {string}
+         * @see loadOptions → map
+         */
+        ([route]) => route,
+      ),
+      'styles',
+    ].map(
+      /**
+       * Abbina il percorso ai record scaricati.
+       * @param {string} route - Percorso API.
+       * @returns {Promise<Array>}
+       * @see loadOptions → map
+       */
+      async (route) => [route, await all(route)],
+    ),
   )
   // Convertiamo le coppie in un oggetto, così options.styles contiene gli stili.
   return Object.fromEntries(entries)
@@ -65,6 +82,8 @@ async function loadOptions(limited) {
  * @param {(row: object) => void} props.onSaved - EntryForm la chiama con il record restituito dal server.
  * @returns {import('react').ReactElement} Modulo o messaggio di caricamento o errore.
  * @see ../../App.jsx
+ * @see App — selezione dinamica del modulo (../../App.jsx)
+ * @see RelationEditor — Form per la voce scelta (./RelationEditor.jsx)
  */
 export default function BeerForm({
   initialCode = '',
@@ -93,6 +112,7 @@ export default function BeerForm({
    *
    * @param {import('react').ChangeEvent<HTMLInputElement>} event - Evento che contiene il file scelto.
    * @returns {void} La richiesta asincrona viene affidata a props.run.
+   * @see BeerForm — onChange del file destinato alla scansione
    */
   function scan(event) {
     // files è una lista. Qui interessa soltanto il primo elemento.
@@ -102,15 +122,22 @@ export default function BeerForm({
     // Se l'utente ha annullato la selezione, terminiamo senza contattare il server.
     if (!file) return
     // Usiamo la gestione comune di caricamento ed errori.
-    props.run(async () => {
-      // La rotta di scansione legge i pixel senza salvare il file.
-      const { codice } = await sendPhoto(file, 'photos/scan')
-      // I QR possono contenere più testo dei 250 caratteri ammessi dal catalogo.
-      if (codice.length > 250)
-        throw new Error('Il codice supera i 250 caratteri consentiti.')
-      // Manteniamo il valore come stringa per preservare gli zeri iniziali.
-      setCode(codice)
-    })
+    props.run(
+      /**
+       * Legge il codice dalla foto senza archiviarla.
+       * @returns {Promise<void>}
+       * @see App.run (../../App.jsx) — azione passata da scan
+       */
+      async () => {
+        // La rotta di scansione legge i pixel senza salvare il file.
+        const { codice } = await sendPhoto(file, 'photos/scan')
+        // I QR possono contenere più testo dei 250 caratteri ammessi dal catalogo.
+        if (codice.length > 250)
+          throw new Error('Il codice supera i 250 caratteri consentiti.')
+        // Manteniamo il valore come stringa per preservare gli zeri iniziali.
+        setCode(codice)
+      },
+    )
   }
 
   /**
@@ -123,6 +150,7 @@ export default function BeerForm({
    * @param {FormData} form - Campi originali da cui leggere il file scelto.
    * @returns {Promise<void>} Si risolve quando i dati sono pronti per POST o PATCH.
    * @see ./EntryForm.jsx
+   * @see EntryForm — submit attende la funzione passata da BeerForm (./EntryForm.jsx)
    */
   async function prepare(data, form) {
     // FormData restituisce testo. Prisma si aspetta numeri per gli ID, il prezzo e il grado.
@@ -167,57 +195,118 @@ export default function BeerForm({
         {!limited && (
           <>
             {/* Birrificio e location sono due selettori indipendenti. */}
-            {relations.map(([route, name, label]) => {
-              // Le nuove voci e quelle già presenti hanno entrambe i campi id e nome.
-              const additions = created[route] ?? []
-              // Ordiniamo una copia, così i dati ricevuti dal server rimangono invariati.
-              const choices = [...additions, ...(options[route] ?? [])].sort(
-                (a, b) => a.nome.localeCompare(b.nome, 'it'),
-              )
-              // In modifica partiamo dal valore salvato. Dopo il + scegliamo la nuova voce.
-              const selectedId = additions[0]?.id ?? record?.[name]
-              // React Select richiede l'intero oggetto come valore iniziale.
-              const initial = choices.find((item) => item.id === selectedId) ?? null
-              return (
-                <div key={name} className="beer-relation">
-                  <label htmlFor={name}>{label}</label>
-                  <div className="relation-row">
-                    {/* La key ricrea solo il select interessato per applicare il nuovo defaultValue. */}
-                    <Select
-                      key={selectedId ?? 'empty'}
-                      className="relation-select"
-                      classNamePrefix="relation"
-                      inputId={name}
-                      name={name}
-                      options={choices}
-                      defaultValue={initial}
-                      // La ricerca usa il nome visibile, mentre FormData riceve soltanto l'ID.
-                      getOptionLabel={(item) => item.nome}
-                      getOptionValue={(item) => String(item.id)}
-                      isClearable
-                      isLoading={pending}
-                      placeholder="Seleziona…"
-                      loadingMessage={() => 'Caricamento…'}
-                      noOptionsMessage={() => 'Nessun risultato'}
-                    />
-                    {/* type button impedisce che il + invii il modulo della birra. */}
-                    {onAdd && (
-                      <button
-                        type="button"
-                        className="primary"
-                        aria-label={'Aggiungi ' + label.toLowerCase()}
-                        aria-controls={'dialog-' + route}
-                        aria-haspopup="dialog"
-                        disabled={pending || props.busy}
-                        onClick={() => onAdd(route)}
-                      >
-                        <Plus aria-hidden="true" />
-                      </button>
-                    )}
+            {relations.map(
+              /**
+               * Genera il menu e il pulsante della relazione.
+               * @param {Array} entry - Tupla con route, name, label.
+               * @returns {import('react').ReactElement}
+               * @see BeerForm → map
+               */
+              ([route, name, label]) => {
+                // Le nuove voci e quelle già presenti hanno entrambe i campi id e nome.
+                const additions = created[route] ?? []
+                // Ordiniamo una copia, così i dati ricevuti dal server rimangono invariati.
+                const choices = [...additions, ...(options[route] ?? [])].sort(
+                  /**
+                   * Confronta i nomi delle due opzioni.
+                   * @param {object} a - Primo termine.
+                   * @param {object} b - Secondo termine.
+                   * @returns {number}
+                   * @see BeerForm → sort
+                   */
+                  (a, b) => a.nome.localeCompare(b.nome, 'it'),
+                )
+                // In modifica partiamo dal valore salvato. Dopo il + scegliamo la nuova voce.
+                const selectedId = additions[0]?.id ?? record?.[name]
+                // React Select richiede l'intero oggetto come valore iniziale.
+                const initial =
+                  choices.find(
+                    /**
+                     * Identifica il record preselezionato.
+                     * @param {object} item - Elemento da valutare.
+                     * @returns {boolean}
+                     * @see BeerForm → find
+                     */
+                    (item) => item.id === selectedId,
+                  ) ?? null
+                return (
+                  <div key={name} className="beer-relation">
+                    <label htmlFor={name}>{label}</label>
+                    <div className="relation-row">
+                      {/* La key ricrea solo il select interessato per applicare il nuovo defaultValue. */}
+                      <Select
+                        key={selectedId ?? 'empty'}
+                        className="relation-select"
+                        classNamePrefix="relation"
+                        inputId={name}
+                        name={name}
+                        options={choices}
+                        defaultValue={initial}
+                        // La ricerca usa il nome visibile, mentre FormData riceve soltanto l'ID.
+                        getOptionLabel={
+                          /**
+                           * Mostra il nome e lo usa per la ricerca.
+                           * @param {object} item - Elemento da valutare.
+                           * @returns {string}
+                           * @see BeerForm → Select.getOptionLabel
+                           */
+                          (item) => item.nome
+                        }
+                        getOptionValue={
+                          /**
+                           * Converte l’ID per il campo del form.
+                           * @param {object} item - Elemento da valutare.
+                           * @returns {string}
+                           * @see BeerForm → Select.getOptionValue
+                           */
+                          (item) => String(item.id)
+                        }
+                        isClearable
+                        isLoading={pending}
+                        placeholder="Seleziona…"
+                        loadingMessage={
+                          /**
+                           * Mostra il testo di attesa.
+                           * @returns {string}
+                           * @see BeerForm → Select.loadingMessage
+                           */
+                          () => 'Caricamento…'
+                        }
+                        noOptionsMessage={
+                          /**
+                           * Segnala la ricerca senza risultati.
+                           * @returns {string}
+                           * @see BeerForm → Select.noOptionsMessage
+                           */
+                          () => 'Nessun risultato'
+                        }
+                      />
+                      {/* type button impedisce che il + invii il modulo della birra. */}
+                      {onAdd && (
+                        <button
+                          type="button"
+                          className="primary"
+                          aria-label={'Aggiungi ' + label.toLowerCase()}
+                          aria-controls={'dialog-' + route}
+                          aria-haspopup="dialog"
+                          disabled={pending || props.busy}
+                          onClick={
+                            /**
+                             * Apre il dialog per la relazione mancante.
+                             * @returns {void}
+                             * @see BeerForm → onClick
+                             */
+                            () => onAdd(route)
+                          }
+                        >
+                          <Plus aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              },
+            )}
             <StyleColor
               styles={options.styles}
               initialStyleId={record?.stile_id ?? record?.stile?.id ?? ''}
@@ -275,7 +364,15 @@ export default function BeerForm({
               <input
                 name="codice"
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={
+                  /**
+                   * Conserva il codice come testo.
+                   * @param {import('react').ChangeEvent<HTMLInputElement>} event - Evento del controllo.
+                   * @returns {void}
+                   * @see BeerForm → onChange
+                   */
+                  (event) => setCode(event.target.value)
+                }
                 maxLength={250}
               />
             </label>
@@ -301,9 +398,16 @@ export default function BeerForm({
             name="foto"
             accept={formats}
             disabled={props.busy}
-            onChange={() => {
-              uploaded.current = null
-            }}
+            onChange={
+              /**
+               * Invalida la foto caricata in precedenza.
+               * @returns {void}
+               * @see BeerForm → onChange
+               */
+              () => {
+                uploaded.current = null
+              }
+            }
           />
         </label>
         {!limited && (

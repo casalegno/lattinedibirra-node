@@ -21,6 +21,8 @@ import EntryForm from './EntryForm'
  * @returns {import('react').ReactElement} Modulo collegato a POST e PATCH di /api/locations.
  * @see ../../App.jsx
  * @see ./EntryForm.jsx
+ * @see App — selezione dinamica del modulo (../../App.jsx)
+ * @see RelationEditor — Form per la voce scelta (./RelationEditor.jsx)
  */
 export default function LocationForm(props) {
   return <EntryForm {...props} resource="locations" />

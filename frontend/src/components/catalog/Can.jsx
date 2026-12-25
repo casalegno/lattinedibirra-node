@@ -17,6 +17,15 @@ const palettes = [
 ]
 
 // La prop beer è il record ricevuto dal catalogo o dalla scheda di dettaglio.
+/**
+ * Mostra la foto disponibile oppure disegna una lattina con la palette della birra.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {object} props.beer - Record con ID, nome e percorso della foto.
+ * @param {string} [props.motif] - Chiave del motivo SVG da usare al posto della scelta casuale.
+ * @returns {import('react').ReactElement}
+ * @see BeerCard (./BeerCard.jsx)
+ * @see BeerDetail (./BeerDetail.jsx)
+ */
 export default function Can({ beer, motif }) {
   // Il prefisso impedisce interferenze fra due disegni presenti sulla stessa pagina.
   const id = useId()
@@ -30,7 +39,9 @@ export default function Can({ beer, motif }) {
   const brand = beer.nome.split(' ')[0].toUpperCase().slice(0, 16)
   // Alcuni record contengono solo il nome del file, altri il percorso pubblico completo.
   // Il gruppo (?:/foto/)? è facoltativo. Il primo gruppo catturato contiene solo il nome.
-  const match = /^(?:\/foto\/)?([\w-]+\.(?:webp|png|jpe?g))$/i.exec(beer.foto_path)
+  const match = /^(?:\/foto\/)?([\w-]+\.(?:webp|png|jpe?g))$/i.exec(
+    beer.foto_path,
+  )
   // Convertiamo entrambi i formati nella URL che Express espone, per esempio /foto/rossa.webp.
   const photoUrl = match ? '/foto/' + match[1] : null
   // La regex controlla il formato. Il browser verifica il file quando carica l'immagine.
@@ -44,17 +55,19 @@ export default function Can({ beer, motif }) {
   // La maiuscola indica a React che Motif è un componente e non un tag HTML.
   const Motif = svgImage[svgName]
 
-  const artStyle = photo?{
-    backgroundColor:'#3054D7',
-    background: `linear-gradient(90deg,
+  const artStyle = photo
+    ? {
+        backgroundColor: '#3054D7',
+        background: `linear-gradient(90deg,
      rgba(48, 84, 215, 1) 0%,
      rgba(96, 123, 224, 1) 28%,
      rgba(23, 44, 120, 1) 50%,
      rgba(23, 44, 120, 1) 55%,
      rgba(96, 123, 224, 1) 73%,
      rgba(48, 84, 215, 1) 100%)
-     `}
-    :{backgroundColor:p[0]};
+     `,
+      }
+    : { backgroundColor: p[0] }
   // Il ternario sceglie fra foto e illustrazione. lazy rimanda il download delle foto lontane.
   return (
     <div className="art" style={artStyle}>
@@ -63,7 +76,14 @@ export default function Can({ beer, motif }) {
           src={photoUrl}
           alt={beer.nome}
           loading="lazy"
-          onError={() => setFailedUrl(photoUrl)}
+          onError={
+            /**
+             * Ricorda la foto irraggiungibile per mostrare il disegno.
+             * @returns {void}
+             * @see Can → onError
+             */
+            () => setFailedUrl(photoUrl)
+          }
         />
       ) : (
         // Il viewBox stabilisce un sistema di coordinate largo 220 e alto 230. Il centro orizzontale è x=110.

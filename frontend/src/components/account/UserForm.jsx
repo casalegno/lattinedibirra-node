@@ -6,7 +6,14 @@ import { PhoneField } from './AccessForm'
 /**
  * App apre il modulo dalla notifica di AdminMenu o da una riga di UserTable.
  * @param {object} props - page indica l'operazione, row la richiesta o l'account scelto.
+ * @param {string} props.page - Operazione amministrativa.
+ * @param {object|null} props.row - Richiesta, utente o null per la creazione.
+ * @param {object} props.user - Amministratore connesso.
+ * @param {boolean} props.busy - Invio in corso.
+ * @param {Function} props.run - Esegue l’operazione e gestisce gli errori.
+ * @param {Function} props.onDone - Riceve il profilo salvato o null dopo lo scarto.
  * @returns {import('react').ReactElement} Modulo amministrativo senza password precompilata.
+ * @see App — pagine approve, new-user ed edit-user (../../App.jsx)
  */
 export default function UserForm({ page, row, user, busy, run, onDone }) {
   // Gli ID delle richieste appartengono a una tabella separata dagli utenti.
@@ -22,6 +29,8 @@ export default function UserForm({ page, row, user, busy, run, onDone }) {
   /**
    * React invoca submit alla conferma. Una password vuota durante la modifica resta invariata.
    * @param {import('react').FormEvent<HTMLFormElement>} event - Invio del modulo.
+   * @returns {void}
+   * @see UserForm — onSubmit del form
    */
   function submit(event) {
     // Leggiamo solo i controlli abilitati.
@@ -38,22 +47,40 @@ export default function UserForm({ page, row, user, busy, run, onDone }) {
       }
     }
     // App disabilita i pulsanti durante la richiesta e mostra eventuali errori.
-    run(async () => {
-      if (!Object.keys(data).length)
-        throw new Error('Nessuna modifica da salvare.')
-      const saved = await api(path, data, true, editing ? 'PATCH' : 'POST')
-      onDone(saved)
-    })
+    run(
+      /**
+       * Invia le variazioni o crea il nuovo account.
+       * @returns {Promise<void>}
+       * @see App.run (../../App.jsx) — azione passata da submit
+       */
+      async () => {
+        if (!Object.keys(data).length)
+          throw new Error('Nessuna modifica da salvare.')
+        const saved = await api(path, data, true, editing ? 'PATCH' : 'POST')
+        onDone(saved)
+      },
+    )
   }
 
-  /** Il pulsante Scarta rimuove solo la richiesta dopo conferma esplicita. */
+  /**
+   * Il pulsante Scarta rimuove solo la richiesta dopo conferma esplicita.
+   * @returns {void}
+   * @see UserForm — pulsante Scarta richiesta
+   */
   function discard() {
     // Il nome aiuta a riconoscere la richiesta prima della cancellazione.
     if (!window.confirm('Scartare la richiesta di ' + row.nome + '?')) return
-    run(async () => {
-      await api('access-requests/' + row.id, undefined, true, 'DELETE')
-      onDone(null)
-    })
+    run(
+      /**
+       * Elimina la richiesta confermata dall’amministratore.
+       * @returns {Promise<void>}
+       * @see App.run (../../App.jsx) — azione passata da discard
+       */
+      async () => {
+        await api('access-requests/' + row.id, undefined, true, 'DELETE')
+        onDone(null)
+      },
+    )
   }
 
   // Il ruolo iniziale è sempre utente per le nuove registrazioni.

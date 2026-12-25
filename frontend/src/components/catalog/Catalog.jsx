@@ -5,6 +5,19 @@ import Filters from './Filters'
 import BeerCard from './BeerCard'
 
 // App conserva lo stato comune alla barra di navigazione e al catalogo.
+/**
+ * Compone filtri, schede, paginazione e messaggi per un catalogo vuoto.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {object} props.catalog - Stato e comandi di useCatalog.
+ * @param {object[]} props.beers - Elenco completo per i filtri.
+ * @param {boolean} props.pending - Caricamento in corso.
+ * @param {string} [props.error] - Errore dell’ultima lettura.
+ * @param {Function} props.retry - Ripete la richiesta.
+ * @param {Function} props.onScan - Apre la scansione.
+ * @param {Function} props.onDetail - Apre la birra selezionata.
+ * @returns {import('react').ReactElement}
+ * @see App — contenuto principale (../../App.jsx)
+ */
 export default function Catalog({
   catalog,
   beers,
@@ -48,19 +61,34 @@ export default function Catalog({
         beers={beers}
         query={query}
         change={change}
-        reset={() => switchTab(favorites)}
+        reset={
+          /**
+           * Azzera i filtri nella scheda attiva.
+           * @returns {void}
+           * @see Catalog → Filters.reset
+           */
+          () => switchTab(favorites)
+        }
       />
       {/* slice estrae il primo gruppo. map crea una scheda per ciascun record. */}
       <section className="grid">
-        {results.slice(0, limit).map((beer) => (
-          <BeerCard
-            key={beer.id}
-            beer={beer}
-            saved={saved.includes(beer.id)}
-            onToggle={toggle}
-            onDetail={onDetail}
-          />
-        ))}
+        {results.slice(0, limit).map(
+          /**
+           * Crea una scheda per ciascun risultato visibile.
+           * @param {object} beer - Birra da esaminare.
+           * @returns {import('react').ReactElement}
+           * @see Catalog → map
+           */
+          (beer) => (
+            <BeerCard
+              key={beer.id}
+              beer={beer}
+              saved={saved.includes(beer.id)}
+              onToggle={toggle}
+              onDetail={onDetail}
+            />
+          ),
+        )}
       </section>
       {/* L'utente può riprovare la lettura oppure rimuovere i filtri. */}
       {(pending || error || !results.length) && (
@@ -76,7 +104,16 @@ export default function Catalog({
             <button onClick={retry}>Riprova</button>
           ) : (
             !pending && (
-              <button onClick={() => switchTab(false)}>
+              <button
+                onClick={
+                  /**
+                   * Abbandona le preferite e torna al catalogo.
+                   * @returns {void}
+                   * @see Catalog → onClick
+                   */
+                  () => switchTab(false)
+                }
+              >
                 Torna al catalogo
               </button>
             )

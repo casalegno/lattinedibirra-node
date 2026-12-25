@@ -1,3 +1,7 @@
+/**
+ * @file Avvia React e monta App nel nodo definito da index.html.
+ * @see ../index.html
+ */
 // createRoot collega React a un elemento HTML già presente nella pagina.
 import { createRoot } from 'react-dom/client'
 // I font sono distribuiti con la webapp, senza richieste a servizi esterni.

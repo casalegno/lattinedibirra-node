@@ -8,6 +8,16 @@ import Can from './Can'
 import AverageRating from '../reviews/AverageRating'
 
 // Il genitore passa il record e due funzioni da richiamare al clic.
+/**
+ * Mostra una birra e separa il comando Preferita dall’apertura del dettaglio.
+ * @param {object} props - Proprietà ricevute dal componente.
+ * @param {object} props.beer - Birra da mostrare.
+ * @param {boolean} props.saved - Presenza nelle preferite.
+ * @param {Function} props.onToggle - Riceve l’ID per cambiare la preferenza.
+ * @param {Function} props.onDetail - Riceve il record selezionato.
+ * @returns {import('react').ReactElement}
+ * @see Catalog — griglia dei risultati (./Catalog.jsx)
+ */
 export default function BeerCard({ beer, saved, onToggle, onDetail }) {
   // filter elimina le voci vuote, join inserisce il separatore solo fra dati presenti.
   const specs = [beer.stile?.nome, abv(beer), volume(beer)]
@@ -16,7 +26,17 @@ export default function BeerCard({ beer, saved, onToggle, onDetail }) {
   // I pulsanti sono fratelli. Così un clic sul cuore non apre anche la scheda.
   return (
     <article>
-      <button className="card" onClick={() => onDetail(beer)}>
+      <button
+        className="card"
+        onClick={
+          /**
+           * Apre il dettaglio della birra.
+           * @returns {void}
+           * @see BeerCard → onClick
+           */
+          () => onDetail(beer)
+        }
+      >
         <Can beer={beer} />
         <div className="info">
           {/* Se la relazione è assente, usiamo un testo di riserva. */}
@@ -38,7 +58,14 @@ export default function BeerCard({ beer, saved, onToggle, onDetail }) {
         className="heart"
         aria-label={'Preferita ' + beer.nome}
         aria-pressed={saved}
-        onClick={() => onToggle(beer.id)}
+        onClick={
+          /**
+           * Inverte la preferenza per questa birra.
+           * @returns {void}
+           * @see BeerCard → onClick
+           */
+          () => onToggle(beer.id)
+        }
       >
         <Heart fill={saved ? 'currentColor' : 'none'} />
       </button>
