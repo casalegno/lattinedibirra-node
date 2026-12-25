@@ -102,9 +102,25 @@ test('catalogo su PostgreSQL di prova', { skip: !process.env.TEST_DATABASE_URL }
   const beer = { nome, birrificio_id, location_id, stile_id, codice: nome, abv: 5.2, data_acquisto: '2026-01-02' };
   const { id } = await call('beers', beer);
   await call('beers', beer, 409);
+  // L'admin modifica le anagrafiche mantenendo i collegamenti alla birra.
+  const breweryPath = 'breweries/' + birrificio_id;
+  const locationPath = 'locations/' + location_id;
+  await call(breweryPath, { nome: nome + ' A', citta: 'Torino', nazione: 'Italia' }, 200, 'PATCH');
+  await call(locationPath, { nome: nome + ' B' }, 200, 'PATCH');
+  const linked = await call('beers/' + id);
+  assert.equal(linked.birrificio.nome, nome + ' A');
+  assert.equal(linked.birrificio.citta, 'Torino');
+  assert.equal(linked.location.nome, nome + ' B');
+  // Azzerare la città non cancella la nazione.
+  const changed = await call(breweryPath, { citta: null }, 200, 'PATCH');
+  assert.equal(changed.citta, null);
+  assert.equal(changed.nazione, 'Italia');
   assert.equal((await call('beers?codice=' + nome))[0].id, id);
   token = (await call('auth/login', other, 200)).token;
   await call('users', undefined, 403);
+  // Il server rifiuta entrambe le modifiche anche aggirando il menu amministrativo.
+  await call(breweryPath, { nome }, 403, 'PATCH');
+  await call(locationPath, { nome }, 403, 'PATCH');
   // Un account ordinario non può gestire utenti né leggere o decidere richieste.
   await call(userPath, { ruolo: 'admin' }, 403, 'PATCH');
   await call('access-requests', undefined, 403);

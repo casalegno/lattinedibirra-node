@@ -156,3 +156,9 @@ Il server legge la foto in memoria senza archiviarla, aprire link o modificare i
 Nel frontend, i pulsanti `+` del dialog `dialog-beers` aprono rispettivamente `dialog-breweries` e `dialog-locations`. La finestra della birra resta montata con i campi e il file selezionato. Chiudendo la finestra secondaria si torna alla birra.
 
 Il salvataggio secondario esegue subito `POST /api/breweries` o `POST /api/locations`. Il menu seleziona l’ID restituito, che verrà inviato come `birrificio_id` o `location_id` con `POST /api/beers`. Se si annulla la birra, le voci già salvate restano disponibili nel catalogo.
+
+### Modifica di birrifici e location
+
+Nell’area personale gli amministratori trovano **Gestione utenti**, **Gestione location**, **Gestione birrificio** e **Gestione birre**. Le ultime tre finestre offrono un pulsante **Aggiungi** e un selettore con ricerca per modificare una voce esistente. Cerca la voce per nome, selezionala e premi **Salva** dopo aver corretto i dati. Le modifiche si applicano a tutte le birre collegate allo stesso ID.
+
+Il modulo invia i soli campi cambiati. Per esempio, `PATCH /api/breweries/7` con `{"citta":null,"nazione":"Italia"}` elimina la città e conserva il nome. Per rinominare una location usa `PATCH /api/locations/4` con `{"nome":"Enoteca Centrale"}`. Un utente ordinario può aggiungere voci e riceve 403 se prova a modificarle.
