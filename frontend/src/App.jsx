@@ -27,6 +27,8 @@ import UserForm from './components/account/UserForm'
 import BeerForm from './components/forms/BeerForm'
 import BreweryForm from './components/forms/BreweryForm'
 import LocationForm from './components/forms/LocationForm'
+// Seleziona un birrificio o una location prima di aprirne il modulo di modifica.
+import RelationEditor from './components/forms/RelationEditor'
 
 // Una sola tabella fornisce i titoli sia ai pulsanti sia alle finestre.
 const labels = {
@@ -42,6 +44,9 @@ const labels = {
   'beer-edit': 'Modifica birra',
   breweries: 'Aggiungi birrificio',
   locations: 'Aggiungi location',
+  'edit-brewery': 'Gestione birrificio',
+  'edit-location': 'Gestione location',
+  'manage-beers': 'Gestione birre',
 }
 // Questa mappa permette di scegliere il componente in base al nome della risorsa.
 const forms = {
@@ -50,7 +55,14 @@ const forms = {
   breweries: BreweryForm,
   locations: LocationForm,
 }
-// Il catalogo è pubblico, perciò la lettura avviene anche senza sessione.
+// Le tre pagine di gestione condividono il selettore amministrativo.
+const editors = {
+  // La risorsa individua il modulo e la proprietà identifica la relazione nella birra.
+  'manage-beers': { resource: 'beers' },
+  'edit-brewery': { resource: 'breweries', field: 'birrificio' },
+  'edit-location': { resource: 'locations', field: 'location' },
+}
+// Il catalogo è consultabile anche senza autenticazione.
 const loadBeers = () => all('beers', false)
 
 // App coordina solo le informazioni che devono essere condivise fra più schermate.
@@ -68,21 +80,34 @@ export default function App() {
   // La lista combinata resta separata dai dati originali ricevuti dalla GET.
   // Le medie cambiano senza spostare la birra in cima al catalogo.
   const [ratings, setRatings] = useState({})
+  // Manteniamo gli aggiornamenti separati per tipo perché i due ID possono coincidere.
+  const [relations, setRelations] = useState({ birrificio: {}, location: {} })
   const beers = [
     ...added,
     ...initial.filter((row) => !added.some((item) => item.id === row.id)),
-  ].map((row) => (ratings[row.id] ? { ...row, ...ratings[row.id] } : row))
+  ].map((row) => ({
+    ...row,
+    ...ratings[row.id],
+    // Ogni birra collegata riceve la stessa modifica, comprese quelle appena inserite.
+    birrificio: relations.birrificio[row.birrificio_id] ?? row.birrificio,
+    location: relations.location[row.location_id] ?? row.location,
+  }))
   // Il profilo è null per i visitatori.
   const [user, setUser] = useState(null)
   // Una stringa vuota significa che non è aperta alcuna finestra.
   const [page, setPage] = useState('')
   // Una richiesta e un account possono avere lo stesso ID. La pagina distingue i due casi.
   const [selectedUser, selectUser] = useState(null)
+  // Ricordiamo la gestione di origine senza cambiare il percorso di chi arriva dallo scanner.
+  const [returnPage, setReturnPage] = useState('')
   // Chiudendo una finestra secondaria si torna al pannello che l'ha aperta.
   const parentPage = {
     request: 'login',
     approve: 'account',
     users: 'account',
+    'edit-brewery': 'account',
+    'edit-location': 'account',
+    'manage-beers': 'account',
     'new-user': 'users',
     'edit-user': 'users',
   }[page]
@@ -99,6 +124,8 @@ export default function App() {
   const catalog = useCatalog(beers, notify)
   // L'iniziale maiuscola permette di usare la variabile come tag JSX.
   const Form = forms[page]
+  // La modifica delle relazioni è disponibile soltanto dal menu amministratore.
+  const editor = user?.ruolo === 'admin' && editors[page]
   // La pagina resta "beers" mentre cambia soltanto la finestra visibile.
   const [secondary, setSecondary] = useState('')
   // Conserviamo solo le nuove opzioni salvate sul server. I campi della birra restano nel DOM.
@@ -116,6 +143,8 @@ export default function App() {
   const [initialCode, setInitialCode] = useState('')
 
   function open(target, code = '') {
+    // Solo Aggiungi dentro un pannello di gestione deve tornare al relativo selettore.
+    setReturnPage(editor?.resource === target ? page : '')
     // Una nuova pagina ricarica i menu dal server e riparte dalla finestra principale.
     setSecondary('')
     setCreated({})
@@ -147,6 +176,22 @@ export default function App() {
     selectUser(null)
     open(parentPage)
     notify(row ? 'Utente salvato' : 'Richiesta scartata')
+  }
+
+  /**
+   * EntryForm richiama questa funzione dopo una PATCH riuscita da RelationEditor.
+   * @param {object} row - Record aggiornato restituito dal server.
+   */
+  function relationSaved(row) {
+    // Conserviamo anche le modifiche precedenti agli altri elementi del catalogo.
+    const { field } = editor
+    setRelations((old) => ({
+      ...old,
+      [field]: { ...old[field], [row.id]: row },
+    }))
+    // Torniamo al menu di partenza senza perdere filtri e preferite.
+    open('account')
+    notify(row.nome + ' · Modifiche salvate')
   }
 
   function detail(beer) {
@@ -236,10 +281,10 @@ export default function App() {
 
   function saved(row) {
     // Il server restituisce la media aggiornata anche dopo una modifica.
-    if (page === 'beer-edit')
+    if (page === 'beer-edit' || page === 'manage-beers')
       setRatings((old) => ({ ...old, [row.id]: undefined }))
     // Dopo la creazione di una birra apriamo il dettaglio con i dati confermati.
-    if (page === 'beers' || page === 'beer-edit') {
+    if (page === 'beers' || page === 'beer-edit' || page === 'manage-beers') {
       // Lo spread crea una nuova lista con il record più recente per primo.
       setAdded((previous) => [
         row,
@@ -250,8 +295,9 @@ export default function App() {
       // Mostriamo la nuova scheda senza ricaricare il catalogo.
       detail(row)
     } else {
-      // Dopo il salvataggio di birrificio o location basta chiudere il modulo.
-      setPage('')
+      // Riapriamo il selettore amministrativo con l'elenco aggiornato, se presente.
+      setPage(returnPage)
+      setReturnPage('')
     }
     // La conferma usa il nome restituito dal database.
     notify(row.nome + ' · Salvataggio completato')
@@ -299,7 +345,9 @@ export default function App() {
             // Evitiamo di trattenere i dati della persona selezionata dopo la chiusura.
             selectUser(null)
             setError('')
-            setPage(parentPage ?? '')
+            // Consumiamo il ritorno una sola volta per evitare un ciclo tra menu e gestione.
+            setPage(parentPage ?? returnPage)
+            setReturnPage('')
           }}
           onEdit={() => open('beer-edit')}
         >
@@ -373,6 +421,18 @@ export default function App() {
               labels={labels}
               open={open}
               logout={logout}
+            />
+          )}
+          {editor && (
+            <RelationEditor
+              resource={editor.resource}
+              Form={forms[editor.resource]}
+              busy={busy}
+              run={run}
+              onSelect={() => setError('')}
+              addLabel={labels[editor.resource]}
+              onAdd={() => open(editor.resource)}
+              onSaved={editor.resource === 'beers' ? saved : relationSaved}
             />
           )}
           {/* Form identifica il modulo scelto fra birra, birrificio e location. */}

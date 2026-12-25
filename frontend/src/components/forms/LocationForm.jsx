@@ -10,12 +10,15 @@ import EntryForm from './EntryForm'
  * Dal pulsante + di BeerForm lo rende come <RelatedForm> e passa una funzione
  * che aggiunge la nuova opzione al menu e riapre la birra.
  *
+ * RelationEditor passa record per precompilare i campi e attivare la PATCH in EntryForm.
+ *
  * @component
  * @param {object} props - Proprietà inoltrate a EntryForm tramite lo spread.
+ * @param {object} [props.record] - Voce esistente selezionata dall'amministratore.
  * @param {boolean} props.busy - App lo attiva durante una richiesta per evitare invii doppi.
  * @param {(action: () => Promise<void>) => Promise<void>} props.run - Funzione di App che esegue l'operazione e gestisce gli errori.
  * @param {(row: object) => void} props.onSaved - EntryForm la chiama con il record restituito dal server.
- * @returns {import('react').ReactElement} Modulo collegato a POST /api/locations.
+ * @returns {import('react').ReactElement} Modulo collegato a POST e PATCH di /api/locations.
  * @see ../../App.jsx
  * @see ./EntryForm.jsx
  */

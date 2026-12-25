@@ -108,10 +108,9 @@ try {
   await p.locator('.close').click()
   for (const name of ['birrificio', 'location', 'birra']) {
     await p.locator('.access').click()
-    await p
-      .locator('.account')
-      .getByText('Aggiungi ' + name)
-      .click()
+    // Gli amministratori aprono prima il pannello della risorsa.
+    await click('Gestione ' + (name === 'birra' ? 'birre' : name))
+    await click('Aggiungi ' + name)
     await p.locator('form input').first().fill('Test')
     // Solo per la birra compiliamo i dati aggiuntivi e le due immagini.
     if (name === 'birra') {
@@ -162,7 +161,14 @@ try {
       await p.locator('[name=foto]').setInputFiles(photo)
     }
     await click('Salva')
-    if (name !== 'birra') await p.waitForSelector('dialog', { state: 'hidden' })
+    if (name !== 'birra') {
+      // Dopo la creazione torniamo al selettore, poi al menu e infine al catalogo.
+      await p.locator('#edit-relation').waitFor()
+      await p.keyboard.press('Escape')
+      await p.locator('#dialog-account').waitFor()
+      await p.keyboard.press('Escape')
+      await p.waitForSelector('dialog', { state: 'hidden' })
+    }
   }
   await p.locator('dialog h2').getByText('Test', { exact: true }).waitFor()
   assert.deepEqual(writes, [
